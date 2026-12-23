@@ -62,6 +62,26 @@ normative:
     date: '2026-12-23'
     target: https://github.com/loghyr/flexfiles-v2-mojette
     display: MOJETTE
+  I-D.haynes-nfsv4-flexfiles-v2-passthrough:
+    title: PASSTHROUGH Encoding for the Flexible File Version 2 Layout Type
+    author:
+    - ins: T. Haynes
+      name: Thomas Haynes
+    seriesinfo:
+      Internet-Draft: draft-haynes-nfsv4-flexfiles-v2-passthrough-00
+    date: '2026-12-23'
+    target: https://github.com/loghyr/flexfiles-v2-passthrough
+    display: PASSTHROUGH
+  I-D.haynes-nfsv4-flexfiles-v2-replicated:
+    title: REPLICATED Encoding for the Flexible File Version 2 Layout Type
+    author:
+    - ins: T. Haynes
+      name: Thomas Haynes
+    seriesinfo:
+      Internet-Draft: draft-haynes-nfsv4-flexfiles-v2-replicated-00
+    date: '2026-12-23'
+    target: https://github.com/loghyr/flexfiles-v2-replicated
+    display: REPLICATED
   I-D.haynes-nfsv4-trusted-stateids:
     title: pNFS Trusted Stateid Control Protocol
     author:
@@ -1815,7 +1835,7 @@ example via NFSv4 byte range locks ({{RFC8881}}, Section 12).
 The chunk size that bounds the atomicity unit for a given file
 is the product of ffv2m_striping_unit_size and the stripe width
 W in {{Section 7 of I-D.haynes-nfsv4-flexfiles-v2-layout}}; applications can query
-fattr4_coding_block_size (see {{Section 21 of I-D.haynes-nfsv4-flexfiles-v2-layout}})
+fattr4_coding_block_size (see {{Section 18 of I-D.haynes-nfsv4-flexfiles-v2-layout}})
 to learn the effective chunk size and align their writes
 accordingly.
 
@@ -2500,7 +2520,7 @@ geometry knowledge only.
 ### PASSTHROUGH Data Files (FFV2_ENCODING_PASSTHROUGH) {#sec-passthrough-data-ops}
 
 For a mirror whose ffv2m_encoding_type_data is
-FFV2_ENCODING_PASSTHROUGH (see {{Section 10 of I-D.haynes-nfsv4-flexfiles-v2-layout}}),
+FFV2_ENCODING_PASSTHROUGH (see {{Section 3 of I-D.haynes-nfsv4-flexfiles-v2-passthrough}}),
 data transfer and write stability use READ, WRITE, and COMMIT.
 For NFSv3, these operations are defined in {{RFC1813}} and carry
 no stateid. For NFSv4, their definitions are in {{RFC8881}}. The
@@ -2536,7 +2556,7 @@ The client MUST NOT send:
 For a mirror whose ffv2m_encoding_type_data is any of the chunked
 encoding types named by the layout -- i.e., every
 FFV2_ENCODING_* value except FFV2_ENCODING_PASSTHROUGH (see
-{{Section 10 of I-D.haynes-nfsv4-flexfiles-v2-layout}}) -- client operations use the
+{{Section 3 of I-D.haynes-nfsv4-flexfiles-v2-passthrough}}) -- client operations use the
 CHUNK operations rather than READ / WRITE / COMMIT.  This
 includes FFV2_ENCODING_REPLICATED, whose per-shard payload is
 the input bytes verbatim but is dispatched via the CHUNK
@@ -2625,7 +2645,7 @@ that has identified the file as a chunked data file (see
    on.  A data server that has identified the file as a
    chunked data file MUST reject NFSv4 READ / WRITE / COMMIT
    with NFS4ERR_NOTSUPP.  PASSTHROUGH data files
-   ({{Section 10 of I-D.haynes-nfsv4-flexfiles-v2-layout}}) are non-chunked and continue
+   ({{Section 3 of I-D.haynes-nfsv4-flexfiles-v2-passthrough}}) are non-chunked and continue
    to use NFSv4 READ / WRITE / COMMIT normally; their
    fattr4_chunked_data_file is FALSE
    ({{sec-fattr4_chunked_data_file}}).
@@ -2729,17 +2749,17 @@ MAY:
 
 The (PASSTHROUGH) and (chunked) qualifiers in the client-to-data-server
 column select by the mirror's ffv2m_encoding_type_data value.
-FFV2_ENCODING_PASSTHROUGH ({{Section 10 of I-D.haynes-nfsv4-flexfiles-v2-layout}}) uses
+FFV2_ENCODING_PASSTHROUGH ({{Section 3 of I-D.haynes-nfsv4-flexfiles-v2-passthrough}}) uses
 NFSv3 WRITE / READ or NFSv4 READ / WRITE directly and does not
 use the CHUNK operations.  Every other standards-track encoding
 (any FFV2_ENCODING_* value other than FFV2_ENCODING_PASSTHROUGH;
-see {{Section 7 of I-D.haynes-nfsv4-flexfiles-v2-encoding-registry}}) is (chunked): it uses CHUNK_WRITE and CHUNK_READ and
+see {{Section 6 of I-D.haynes-nfsv4-flexfiles-v2-encoding-registry}}) is (chunked): it uses CHUNK_WRITE and CHUNK_READ and
 MUST NOT use the RFC 8881 READ / WRITE / COMMIT operations
 against the data server.  FFV2_ENCODING_REPLICATED replicates
 the payload verbatim across N shards but dispatches via the
 CHUNK operations so each shard carries the per-chunk checksum
 this version of the layout type relies on for end-to-end
-integrity ({{Section 11 of I-D.haynes-nfsv4-flexfiles-v2-layout}}).
+integrity ({{Section 3 of I-D.haynes-nfsv4-flexfiles-v2-replicated}}).
 
 
 #  New NFSv4.2 Error Values
@@ -8675,7 +8695,7 @@ CHECKSUM_ALG_NONE:
 Deployments requiring protection against active attackers
 SHOULD select one of the cryptographic algorithms, OR use
 CHECKSUM_ALG_NONE in conjunction with RPC-over-TLS
-({{Section 22.1 of I-D.haynes-nfsv4-flexfiles-v2-layout}}) or RPCSEC_GSS, whichever fits the deployment's
+({{Section 19.1 of I-D.haynes-nfsv4-flexfiles-v2-layout}}) or RPCSEC_GSS, whichever fits the deployment's
 existing security architecture.
 
 An authenticated client is in the "active attacker" role with
