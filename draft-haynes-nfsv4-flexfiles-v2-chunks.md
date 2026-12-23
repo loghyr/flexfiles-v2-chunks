@@ -748,7 +748,7 @@ distinct paths, as shown in {{fig-repair-topology}}.
      (1)   Reporting client LAYOUTERRORs to the metadata server.
      (2a)  Metadata server selects a repair actor (may be a
            client -- possibly the reporting client -- a data
-           server under tight coupling, or a proxy server).
+           server with the required repair capabilities, or a proxy server).
      (2b)  Metadata server escrows the chunk lock and issues
            CB_CHUNK_REPAIR to the selected repair actor.
      (3)   Repair actor adopts the lock and drives the repair.
@@ -760,7 +760,8 @@ distinct paths, as shown in {{fig-repair-topology}}.
 
 The metadata server is the authority that selects the repair
 actor for a non-atomic payload.  The candidate set is any
-client, any data server (in a tightly coupled deployment), or
+client, any data server with the required client and repair
+capabilities, or
 the proxy server (in a proxy server deployment); the selection
 is analogous to the way the metadata server assigns per-mirror
 priority via ffv2ds_efficiency (see {{Section 9.1 of I-D.haynes-nfsv4-flexfiles-v2-layout}}): the
@@ -1362,8 +1363,8 @@ Metadata server:
    CHUNK_GUARD_CLIENT_ID_MDS escrow identity for in-flight repair.
 
 Data server:
-:  Persists chunks and enforces trusted grants or the selected
-   backend authorization, the per-chunk guard CAS (chunk_guard4), the per-chunk lock state
+:  Persists chunks and enforces synthetic-credential file access,
+   trusted grants, or the selected backend authorization, the per-chunk guard CAS (chunk_guard4), the per-chunk lock state
    (including the metadata-server escrow owner), and the chunk state machine
    (EMPTY / PENDING / FINALIZED / COMMITTED).  Has no
    coordinator role.  Has no knowledge of the erasure encoding type
@@ -1443,9 +1444,11 @@ Network partitions:
    layout (with a REPAIR-flagged replacement data server
    added by the metadata server; see
    {{sec-repair-selection}}).  A metadata server partitioned from a data
-   server eventually renews trust entries on reconnection; in
-   the interim, the data server returns NFS4ERR_DELAY for
-   affected stateids (see {{Section 4.4.10 of I-D.haynes-nfsv4-flexfiles-v2-layout}}).
+   server follows the selected coupling model's recovery rules.
+   Trusted authorization loss follows {{Section 4.4.6 of I-D.haynes-nfsv4-flexfiles-v2-layout}};
+   loose access requires fencing and drain before recovery changes
+   custody or admits conflicting access. An unreachable device stays
+   excluded until safe reintroduction is possible.
    Message loss is bounded by RPC retransmit; eventual delivery
    is assumed once the partition heals.
 
@@ -1465,11 +1468,14 @@ Network partitions:
    NFS4ERR_PAYLOAD_LOST (see {{sec-NFS4ERR_PAYLOAD_LOST}}),
    which is terminal for the affected ranges.
 
-Lease bound:
-:  All state held by a data server on behalf of a metadata server
-   is bounded by the TRUST_STATEID expiry (see
-   {{Section 4.4.7 of I-D.haynes-nfsv4-flexfiles-v2-layout}}).  An orphaned entry will
-   eventually expire even if the metadata server never returns.
+Authorization lifetime:
+:  Trusted registrations obey the expiry and recovery requirements
+   of the trusted stateid binding. Backend-only authorization obeys
+   its control protocol. Loose coupling has no per-client registered
+   data-stateid lease: metadata-server lease expiry triggers recovery
+   at the metadata server, which MUST fence and drain obsolete data
+   access before custody transfer or conflicting access. None of
+   these events permits discarding unsettled chunk state.
 
 ##  Escrow Model {#sec-system-model-escrow}
 
@@ -1485,9 +1491,11 @@ protocol has to answer:
 
 Client failure while holding locks:
 
-: a client whose stateid is revoked (lease expiry,
-  CB_LAYOUTRECALL timeout, explicit REVOKE_STATEID) is by
-  definition no longer authorized to speak to the data server.
+: a failed client's data access is withdrawn through the selected
+  coupling model. Loose coupling requires synthetic-credential
+  fencing and the drain barrier in {{Section 4.2 of I-D.haynes-nfsv4-flexfiles-v2-layout}};
+  metadata-server lease expiry or layout recall alone does not
+  notify the data server or withdraw that access.
   If its outstanding chunk locks were simply dropped, the
   locked chunks would become writable by any other client
   immediately -- mid-way through the operation the lost client
@@ -1792,7 +1800,7 @@ state:
 
 3.  During repair, the chunk's lock is held continuously -- first
     by the original writer, then transferred to the metadata-server escrow
-    owner on REVOKE_STATEID, and finally adopted by the repair
+    owner after authorization withdrawal and drain, and finally adopted by the repair
     client via CHUNK_LOCK_FLAGS_ADOPT.  No writer that did not
     hold the lock may observe or mutate the chunk.  The
     invariant "a chunk with a live lock has exactly one logical
@@ -1882,8 +1890,8 @@ Visibility of non-committed state:
    content under the originating authorization. An independently
    authorized repair actor can inspect it after the explicit custody
    transfer in {{sec-system-model-retention-scope}}. No other
-   stateid gains that visibility merely by matching the principal,
-   client tag, or common layout state.
+   authorization context gains that visibility merely by matching
+   an anonymous stateid, principal, client tag, or common layout state.
    The retention window that makes the prior COMMITTED content
    available to CHUNK_READ and to CHUNK_ROLLBACK is itself
    bounded; see {{sec-system-model-retention-scope}} for the
@@ -1897,12 +1905,30 @@ repair. Authorization retirement triggers settlement; it does not
 make the needed predecessor disposable.
 
 Owner:
-:  The data server MUST record the originating data authorization
-   stateid alongside each private successor and its chunk_owner4.
-   For trusted coupling, the record includes the immutable grant's
-   issuer, target client, principal, and client tag. It identifies
-   the original data grant, not an openowner or lockowner. Backend-only
-   coupling records the corresponding authorization context.
+:  The data server MUST record an originating authorization context
+   alongside each private successor and its chunk_owner4. Trusted
+   coupling records the immutable grant's stateid, issuer, target
+   client, principal, and client tag. Backend-only coupling records
+   its corresponding authorization context.
+
+   For loose coupling, the context MUST distinguish the confirmed
+   data-server clientid and its incarnation, the credential used to
+   authorize the operation, and the file's synthetic-credential
+   fencing generation. The credential component is the stable
+   authorization identity: for AUTH_SYS, the effective uid and
+   normalized group identities used for access. RPC stamps, encoding
+   differences, connections, and transient authentication handles
+   MUST NOT create a new origin when that identity is unchanged.
+   The data server derives this context from
+   the session and its local file-access state; no new wire field
+   is needed. Anonymous stateid equality or a shared synthetic uid
+   MUST NOT make different clients the same private owner.
+   CHUNK_READ identifies the caller's context from its session and
+   credentials. A new clientid, server incarnation, or fencing
+   generation MUST NOT inherit private visibility or lifecycle
+   authority through numeric equality with an old context. Unless
+   the original context is provably recovered, access to its private
+   state requires the existing explicit repair/custody transition.
 
 Visibility and lifecycle authority:
 :  Before COMMITTED, private successor data is visible only under
@@ -1911,7 +1937,7 @@ Visibility and lifecycle authority:
    EMPTY state. A fresh token does not inherit private ownership
    because its principal or client tag matches the old token.
    The data server MUST reject attempts to finalize, commit, roll
-   back, or unlock another grant's private generation without the
+   back, or unlock another context's private generation without the
    existing repair/custody authorization.
 
    After authorized escrow adoption, the repair actor's independent
@@ -1949,9 +1975,11 @@ with a durability floor that matches the payload's:
 without the association the payload can never again be
 addressed by a lifecycle operation.
 
-For private successors, the originating grant association in
+For private successors, the originating authorization context in
 {{sec-system-model-retention-scope}} MUST survive to the same
-durability floor, including issuer, token, principal, and client tag.
+durability floor. This includes the trusted grant's issuer, token,
+principal, and client tag, or the loose context's client incarnation,
+credential, and file fencing generation, as applicable.
 FILE_SYNC or DATA_SYNC cannot retain private bytes while losing the
 metadata needed to enforce visibility and lifecycle authority.
 Retained predecessors and escrow custody preserve their required
@@ -3085,31 +3113,30 @@ lock is not affected by a release of the presented
 
 ### NFS4ERR_STALE_MDS_EPOCH (Error Code 10106) {#sec-NFS4ERR_STALE_MDS_EPOCH}
 
-Returned by any of the CHUNK_ESCROW operations
-({{sec-CHUNK_ESCROW_INSTALL}},
-{{sec-CHUNK_ESCROW_RELEASE}},
-{{sec-CHUNK_ESCROW_ENUMERATE}}) when the requesting
-metadata server presents an epoch value the data
-server no longer accepts because a newer metadata-server
-incarnation has completed a
-CHUNK_ESCROW_TAKEOVER.
-The metadata server that receives NFS4ERR_STALE_MDS_EPOCH
-has been fenced from continued escrow operations on
-this data server; it MUST NOT retry the operation
-under the same epoch and MUST obtain a fresh
-incarnation-lease token and reissue via
-CHUNK_ESCROW_TAKEOVER before resuming.  CHUNK_ESCROW_TAKEOVER itself is
-not subject to this rejection -- it is the recovery
-path out of an expired epoch and carries its own
-compare-and-advance semantics per
-{{sec-CHUNK_ESCROW_TAKEOVER}}.
+Returned by CHUNK_ESCROW_INSTALL, CHUNK_ESCROW_RELEASE, or
+CHUNK_ESCROW_ENUMERATE when the supplied epoch is no longer current
+or its lease has expired, and by CHUNK_ESCROW_TAKEOVER when its epoch
+compare fails. For the loose chunk-file SETATTR fence in
+{{Section 4.2 of I-D.haynes-nfsv4-flexfiles-v2-layout}}, it also reports an unbound, stale, or expired
+control-clientid incarnation binding. The rejected request MUST NOT
+change owner/group, locks, custody, or private data.
 
-NFS4ERR_STALE_MDS_EPOCH is distinct from
-NFS4ERR_ACCESS (credential-level failure) and from
-NFS4ERR_STALE_ESCROW (identity mismatch on a
-specific escrow): the stale-epoch response fences
-the presenter's entire escrow-control session, not
-a single per-escrow operation.
+A superseded incarnation MUST NOT retry the rejected operation using
+its old epoch. It requires a valid fresh incarnation-lease proof and
+successful CHUNK_ESCROW_TAKEOVER before resuming. A legitimate current
+incarnation whose control clientid is unbound or whose lease expired
+MAY establish or refresh that binding through the existing same-epoch
+renewal form, subject to its proof and authorization checks. The
+rejected operation MUST NOT be retried until the required takeover or
+renewal succeeds. TAKEOVER itself remains exempt from the ongoing
+lease-expiry check because it is the recovery path; its authenticated
+proof and compare-and-advance checks still apply.
+
+This error is distinct from NFS4ERR_ACCESS for failed authorization
+and NFS4ERR_STALE_ESCROW for a mismatched escrow identity. It reports
+invalid incarnation authority for the request, rather than a missing
+individual escrow. A successful renewal can restore an otherwise
+current control client's fence binding without changing the epoch.
 
 ### NFS4ERR_PARTIAL (Error Code 10107) {#sec-NFS4ERR_PARTIAL}
 
@@ -3187,7 +3214,7 @@ are defined in {{Section 18 of RFC8881}} and {{Section 15 of RFC7862}}.
  | NFS4ERR_NO_PREDECESSOR           | CHUNK_ROLLBACK              |
  | NFS4ERR_NO_ADOPTABLE_LOCK        | CHUNK_LOCK                  |
  | NFS4ERR_STALE_ESCROW             | CHUNK_ESCROW_RELEASE        |
- | NFS4ERR_STALE_MDS_EPOCH          | CHUNK_ESCROW_INSTALL, CHUNK_ESCROW_RELEASE, CHUNK_ESCROW_ENUMERATE, CHUNK_ESCROW_TAKEOVER |
+ | NFS4ERR_STALE_MDS_EPOCH          | CHUNK_ESCROW_INSTALL, CHUNK_ESCROW_RELEASE, CHUNK_ESCROW_ENUMERATE, CHUNK_ESCROW_TAKEOVER, SETATTR (loose chunk-file fence) |
  | NFS4ERR_PARTIAL                  | CB_CHUNK_REPAIR             |
  | NFS4ERR_TRUST_REQUIRED | CHUNK_COMMIT, CHUNK_ERROR, CHUNK_FINALIZE, CHUNK_HEADER_READ, CHUNK_LOCK, CHUNK_READ, CHUNK_REPAIRED, CHUNK_ROLLBACK, CHUNK_UNLOCK, CHUNK_WRITE, CHUNK_WRITE_REPAIR |
 {: #tbl-errors-and-ops title="Errors and the Operations That Use Them"}
@@ -3496,16 +3523,21 @@ populating ffv2m_client_id at layout-grant time):
    MUST NOT be assigned to any client.
 
 -  A trusted client tag follows the retirement and settlement
-   conditions in {{Section 4.4.3 of I-D.haynes-nfsv4-flexfiles-v2-layout}} before reassignment. A backend-only
-   cg_client_id MAY be reused after the prior holder's layout has
-   been fully returned or revoked under that backend's rules.  The metadata server SHOULD
+   conditions in {{Section 4.4.3 of I-D.haynes-nfsv4-flexfiles-v2-layout}} before reassignment.
+   Backend-only assignments follow their backend's withdrawal rules.
+   Under loose coupling, the prior layout MUST be returned or fenced
+   and drained. In every model, all private generations and custody
+   associated with the identifier MUST be settled before reuse.  The metadata server SHOULD
    avoid reusing a cg_client_id within a single lease period
    to simplify diagnosis of stale writes.
 
 -  After metadata server restart, trusted tags follow grant recovery
    and withdrawal in {{Section 4.4.10 of I-D.haynes-nfsv4-flexfiles-v2-layout}}. Backend-only
-   assignments follow their backend recovery rules. Reclaim cannot
-   make an old client tag identify two concurrently authorized clients.
+   assignments follow their backend recovery rules. Loose assignments
+   MUST be recovered without aliasing active or unsettled owners, or
+   old access MUST be fenced and drained and its private state settled
+   before identifiers are reassigned. Reclaim cannot make an old client
+   tag identify two concurrently authorized clients.
 
 ### Data-Server Collision Handling
 
@@ -3602,8 +3634,11 @@ across an incarnation change (see
 {{sec-CHUNK_ESCROW_ENUMERATE}} discovery).
 
 An ordinary client lock that has never adopted a named escrow has
-no prior escrow identity. On trusted retirement it follows the
-unassigned-custody naming path in {{Section 4.4.8 of I-D.haynes-nfsv4-flexfiles-v2-layout}}.
+no prior escrow identity. Trusted retirement and loose-credential
+fencing transfer it into durable unassigned issuer custody without
+unlocking. The metadata server enumerates and names that custody
+before adoption; see {{sec-CHUNK_ESCROW_ENUMERATE}} and
+{{sec-CHUNK_ESCROW_INSTALL}}.
 
 ## chunk_owner4 {#sec-chunk_owner4}
 
@@ -4246,12 +4281,34 @@ is cited for its description of the session itself, not to
 restrict availability to the tight coupling profile.
 
 All client CHUNK operations require an active flexible file v2
-layout and its selected filehandle/data-stateid pair. Trusted entry
-admission and recovery follow {{Section 4.4.6 of I-D.haynes-nfsv4-flexfiles-v2-layout}};
-authorization-state loss can return NFS4ERR_TRUST_REQUIRED before
-any operation side effect. Known invalid, expired, or revoked grants
-return NFS4ERR_BAD_STATEID. Backend-only entries use their backend
-registration and failure rules.
+layout and its selected filehandle/data-stateid pair. Admission
+follows the selected coupling model:
+
+- Loose entries use the anonymous stateid and a deliberately
+  configured synthetic-credential file-access context. The data
+  server MUST check the synthetic credentials and file permissions before any
+  data or chunk-state access. CHUNK_READ, CHUNK_HEADER_READ, and
+  CHUNK_ERROR require read access; other client CHUNK operations
+  require write access. Missing trust registration is not an error
+  for this model, and NFS4ERR_TRUST_REQUIRED MUST NOT be returned.
+- Trusted entry admission and recovery follow
+  {{Section 4.4.6 of I-D.haynes-nfsv4-flexfiles-v2-layout}}. Authorization-state loss can
+  return NFS4ERR_TRUST_REQUIRED before any operation side effect;
+  known invalid, expired, or revoked grants return NFS4ERR_BAD_STATEID.
+- Backend-only entries use their backend authorization, registration,
+  and failure rules.
+
+The data server MUST determine the permitted authorization model
+from its configured filehandle/access context. It MUST NOT fall back
+to anonymous or synthetic-credential access after a trusted or backend
+stateid fails validation. If a file is offered through multiple models,
+the contexts MUST remain distinguishable so one model cannot bypass
+another's admission checks.
+
+All models enforce owner/guard consistency, chunk lock and custody
+rules, and private visibility under the originating context in
+{{sec-system-model-retention-scope}}. An owner triple or writer tag
+is not a substitute for the selected model's access checks.
 
 The chunk envelope's atomicity, integrity, and lock-continuity rules
 operate within the selected control model's authorization. A missing
@@ -4484,10 +4541,8 @@ ccr_status:
    could not be evaluated at all.
 
 A client presents the selected file-info pair's data authorization
-stateid in cca_stateid. Admission for CHUNK_COMMIT, including principal,
-mode, and missing-registration errors, follows
-{{Section 4.4.6 of I-D.haynes-nfsv4-flexfiles-v2-layout}} for trusted entries and the selected
-backend protocol for backend-only entries. This explicit field also
+stateid in cca_stateid. Admission for CHUNK_COMMIT follows the selected coupling
+model and private-ownership rules in {{sec-new-ops}}. This explicit field also
 supplies authorization when the operation is sent in its own compound.
 
 If the current filehandle is not an ordinary file, an
@@ -4954,10 +5009,8 @@ which returns the chunk to the EMPTY state (or to the
 prior COMMITTED generation, if one exists).
 
 A client presents the selected file-info pair's data authorization
-stateid in cfa_stateid. Admission for CHUNK_FINALIZE, including principal,
-mode, and missing-registration errors, follows
-{{Section 4.4.6 of I-D.haynes-nfsv4-flexfiles-v2-layout}} for trusted entries and the selected
-backend protocol for backend-only entries. This explicit field also
+stateid in cfa_stateid. Admission for CHUNK_FINALIZE follows the selected coupling
+model and private-ownership rules in {{sec-new-ops}}. This explicit field also
 supplies authorization when the operation is sent in its own compound.
 
 If the current filehandle is not an ordinary file, an
@@ -5571,9 +5624,10 @@ clr_owner (NFS4ERR_CHUNK_LOCKED case only):
 
 The lock is released by CHUNK_UNLOCK. Under trusted coupling,
 expiry or withdrawal preserves it in metadata server escrow under
-{{Section 4.4.8 of I-D.haynes-nfsv4-flexfiles-v2-layout}}. Backend-only coupling follows its
-control protocol while preserving the lock-continuity invariant in
-{{sec-system-model-consistency}}.
+{{Section 4.4.8 of I-D.haynes-nfsv4-flexfiles-v2-layout}}. Backend-only coupling follows its control protocol. Loose coupling
+fences and drains obsolete credentials, retains held locks, and uses
+explicit escrow installation and adoption. Every model preserves the
+lock-continuity invariant in {{sec-system-model-consistency}}.
 
 If the current filehandle is not an ordinary file, an
 error MUST be returned (NFS4ERR_ISDIR / NFS4ERR_SYMLINK /
@@ -5591,44 +5645,43 @@ in which the chunk is unlocked.  After a successful ADOPT, subsequent
 CHUNK_WRITE, CHUNK_WRITE_REPAIR, CHUNK_ROLLBACK, and CHUNK_UNLOCK
 operations MUST present cla_owner as their chunk_owner4.
 
-CHUNK_LOCK_FLAGS_ADOPT is the sole mechanism by which a chunk lock
-can change hands without first being released.  The lock ordering
+The ADOPT and TAKEOVER transitions change lock ownership without
+first releasing it. Loose custody transfer uses ADOPT after the
+fencing and escrow installation described below.  The lock ordering
 invariant -- that every chunk in a payload transitioning through
 repair is held by exactly one owner continuously from failure
 detection to repair completion -- depends on it.
 
-CHUNK_LOCK_FLAGS_ADOPT is valid only when the caller has been
-selected as the repair actor for the range by the metadata server,
-typically via CB_CHUNK_REPAIR.  A data
-server that receives CHUNK_LOCK with the ADOPT flag from a client
-that has not been so designated MAY reject the operation with
-NFS4ERR_ACCESS.  Because CHUNK_LOCK is a CHUNK operation and
-encodings that use CHUNK operations require tight coupling
-({{Section 5.1 of I-D.haynes-nfsv4-flexfiles-v2-layout}}), the metadata server coordinates the ADOPT designation and escrow identity through
-the repair protocol. TRUST_STATEID registers data authorization; it
-does not carry a repair designation. A data server requiring an
-additional authenticated actor-designation mapping obtains it through
-its backend control protocol. The grant alone cannot substitute for
-that mapping or the escrow checks below; no loose coupling ADOPT path
-exists.
+CHUNK_LOCK_FLAGS_ADOPT is valid only when the metadata server has
+selected the caller as repair actor for the range. Under tight
+coupling, the data server applies its authenticated actor-designation
+mapping. TRUST_STATEID alone carries no repair designation.
+Under loose coupling, the client MUST enforce the metadata server's
+designation, while the data server checks file access, the exact
+escrow identity and range, current issuer incarnation, and lock and
+custody state. A client-presented writer tag is not authenticated
+proof of designation. All models require the escrow checks below.
 
-The current lock holder at the moment of ADOPT MAY be:
+Before displacing a failed writer, the metadata server MUST withdraw
+its mutation access and establish the selected model's drain barrier.
+For loose coupling this is the synthetic-credential barrier in
+{{Section 4.2 of I-D.haynes-nfsv4-flexfiles-v2-layout}}. It MUST preserve existing locks and private
+state and use CHUNK_ESCROW_INSTALL to establish named custody before
+ADOPT. Neither fencing nor a client lease expiry unlocks the chunks.
+A new repair context gains private access only through that custody
+transfer; ordinary anonymous-stateid requests do not inherit it.
 
-1. Another client whose stateid remains valid (for example, a
-   client that has stopped making progress but has not yet lost
-   its lease).  The prior owner's PENDING or FINALIZED shards
-   remain on disk until the new owner issues CHUNK_WRITE_REPAIR,
-   CHUNK_ROLLBACK, or CHUNK_COMMIT.
+At ADOPT, the covered range MUST be held in the named metadata-server
+escrow identified by cla_adopt, under the current authorized issuer
+incarnation. Custody can result from trusted retirement, backend
+withdrawal, or loose fencing followed by CHUNK_ESCROW_INSTALL. The
+prior owner's retained PENDING and FINALIZED generations remain
+protected until the repair actor explicitly settles them.
 
-2. The metadata server itself, acting through the
-   CHUNK_GUARD_CLIENT_ID_MDS escrow owner
-   ({{sec-chunk_guard_mds}}).  This occurs when the metadata
-   server has revoked the prior holder's stateid in a tightly
-   coupled deployment.
-
-In either case, ADOPT's effect from the repair actor's
-perspective is the same: after the successful return the caller
-holds the lock and may drive the range to consistency.
+ADOPT MUST NOT displace a live client-held lock. Live-client handoff
+uses TAKEOVER where its coupling model permits it. After successful
+ADOPT, the repair actor holds the lock and may inspect and settle the
+covered private state under the explicit custody authorization.
 
 The data server MUST reject CHUNK_LOCK with
 CHUNK_LOCK_FLAGS_ADOPT if cla_owner's co_client_id equals
@@ -5655,8 +5708,13 @@ Under CHUNK_LOCK_FLAGS_TAKEOVER, cla_adopt MUST be the
 FALSE arm (there is no escrow identity being adopted);
 the metadata server's designation is what authorizes
 the transfer, and the data server verifies the
-designation by the same coupling-model-dependent
-mechanism used for ADOPT above.  A data server that
+designation according to the selected coupling model as described
+for ADOPT above. Loose clients MUST NOT request TAKEOVER; the data
+server MUST reject that flag in a loose access context with
+NFS4ERR_NOTSUPP before changing any lock or private state. Loose
+custody transfer uses the whole-file fence/drain, unassigned custody,
+CHUNK_ESCROW_INSTALL, and ADOPT sequence. TAKEOVER remains available
+under trusted or backend-only coupling with its designation checks.  A data server that
 receives TAKEOVER from a client not designated as
 successor MAY reject with NFS4ERR_ACCESS.  As with
 ADOPT, TAKEOVER is atomic: no window exists in which
@@ -5904,10 +5962,8 @@ client MUST NOT derive positional information from the
 chunk_owner4 values themselves.
 
 A client presents the selected file-info pair's data authorization
-stateid in cra_stateid. Admission for CHUNK_READ, including principal,
-mode, and missing-registration errors, follows
-{{Section 4.4.6 of I-D.haynes-nfsv4-flexfiles-v2-layout}} for trusted entries and the selected
-backend protocol for backend-only entries. This explicit field also
+stateid in cra_stateid. Admission for CHUNK_READ follows the selected coupling
+model and private-ownership rules in {{sec-new-ops}}. This explicit field also
 supplies authorization when the operation is sent in its own compound.
 
 If the current filehandle is not an ordinary file, an
@@ -6462,10 +6518,8 @@ rejected with NFS4ERR_INVAL regardless of case.
 #### Stateid and Authorization
 
 A client presents the selected file-info pair's data authorization
-stateid in cra_stateid. Admission for CHUNK_ROLLBACK, including principal,
-mode, and missing-registration errors, follows
-{{Section 4.4.6 of I-D.haynes-nfsv4-flexfiles-v2-layout}} for trusted entries and the selected
-backend protocol for backend-only entries. This explicit field also
+stateid in cra_stateid. Admission for CHUNK_ROLLBACK follows the selected coupling
+model and private-ownership rules in {{sec-new-ops}}. This explicit field also
 supplies authorization when the operation is sent in its own compound.
 
 If the current filehandle is not an ordinary file, an
@@ -6664,9 +6718,11 @@ completing the write, write-repair, or commit sequence
 that the lock guarded. Under trusted coupling, locks not explicitly
 released remain in continuous custody through expiry or withdrawal
 under {{Section 4.4.8 of I-D.haynes-nfsv4-flexfiles-v2-layout}}. Backend-only coupling follows
-its control protocol while preserving
-{{sec-system-model-consistency}}. Trusted expiry does not release a
-held lock merely because REVOKE_STATEID has not arrived.
+its control protocol. Loose coupling preserves the lock through
+credential fencing, drain, and explicit custody transfer. All models
+preserve {{sec-system-model-consistency}}. Neither trusted expiry nor
+a data-session lease expiry releases a held lock or settles private
+state merely because no control request has arrived.
 
 If the current filehandle is not an ordinary file, an
 error MUST be returned (NFS4ERR_ISDIR / NFS4ERR_SYMLINK /
@@ -6808,28 +6864,20 @@ client-presented, metadata-server-assigned: the client presents the
 32-bit layout-granted identity that the metadata server
 established in ffv2m_client_id (see {{Section 6.9 of I-D.haynes-nfsv4-flexfiles-v2-layout}}) at
 layout-grant time; the client MUST NOT substitute any other
-value.  Because encodings that use CHUNK operations require
-tight coupling ({{Section 5.1 of I-D.haynes-nfsv4-flexfiles-v2-layout}}), the data server
-always has an authoritative binding for this identity, from
-the control protocol in use.  Under trusted stateid tight
-coupling the metadata server registers it via tsa_client_id in
-TRUST_STATEID alongside the data authorization stateid, and the data server
-MUST compare cwa_client_id against the tsa_client_id recorded
-in its trust table for the presented data authorization stateid.  A data
-server whose deployment uses a back-end control protocol
-instead (FFV2_COUPLING_TIGHTLY_COUPLED without
-FFV2_COUPLING_TRUSTED_STATEID) MUST compare cwa_client_id
-against the identity that protocol bound to the presented
-data authorization stateid.  Either way the data server MUST reject a
-mismatch with NFS4ERR_BAD_STATEID: a client that presents a
-cwa_client_id
-different from its layout's ffv2m_client_id is spoofing
-another writer's identity.  `cwa_client_id` MUST NOT be the
-reserved sentinels CHUNK_GUARD_CLIENT_ID_NONE or
-CHUNK_GUARD_CLIENT_ID_MDS (see {{sec-chunk_guard_none}} and
-{{sec-chunk_guard_mds}}); those sentinels are reserved for
-data-server-observed cg_client_id values in chunk_guard4
-CAS state, not for use as a writer's own identity.
+value. Under loose coupling, the data server checks synthetic
+credentials and file access, and records the originating context
+in {{sec-system-model-retention-scope}}. Clients MUST use the
+metadata-server-assigned tag; that tag does not independently
+authenticate a loose caller.
+
+Under trusted stateid coupling, the data server MUST compare
+cwa_client_id against tsa_client_id recorded for the presented
+data authorization stateid. Under backend-only coupling, it MUST
+compare against the identity that backend protocol bound to the
+stateid. A mismatch under either registered model MUST result in
+NFS4ERR_BAD_STATEID. In every model, cwa_client_id MUST NOT be
+CHUNK_GUARD_CLIENT_ID_NONE or CHUNK_GUARD_CLIENT_ID_MDS; those
+sentinels remain reserved for data-server-observed CAS state.
 `cwa_cohort_id` is the writer's opaque per-transaction
 identifier, shared by every chunk in the payload; the
 writer chooses a new `cwa_cohort_id` per distinct write
@@ -6952,10 +7000,8 @@ cwr_owners:
    entirely by the co_id.
 
 A client presents the selected file-info pair's data authorization
-stateid in cwa_stateid. Admission for CHUNK_WRITE, including principal,
-mode, and missing-registration errors, follows
-{{Section 4.4.6 of I-D.haynes-nfsv4-flexfiles-v2-layout}} for trusted entries and the selected
-backend protocol for backend-only entries. This explicit field also
+stateid in cwa_stateid. Admission for CHUNK_WRITE follows the selected coupling
+model and private-ownership rules in {{sec-new-ops}}. This explicit field also
 supplies authorization when the operation is sent in its own compound.
 
 If the current filehandle is not an ordinary file, an
@@ -7529,7 +7575,8 @@ not match its recorded value or if the current
 epoch's expires_at has passed.
 
 A current-epoch INSTALL can bind its nonzero identity to unassigned
-issuer-owned custody created by trusted retirement. Naming is atomic
+issuer-owned custody created by trusted retirement or
+loose synthetic-credential fencing. Naming is atomic
 and preserves exclusion, originating ownership, and retained content.
 It grants no client access until the existing adoption rules apply.
 The metadata server records the new identity and range durably before
@@ -7790,12 +7837,15 @@ escrow. The metadata server pre-records a fresh nonzero identity and
 uses CHUNK_ESCROW_INSTALL to name that range before callback or ADOPT.
 The snapshot rules below apply to named and unassigned custody alike.
 
-Zero-valued inventory entries are returned only to a control clientid
-that negotiated EXCHGID4_FLAG_USE_TRUST_STATEID. If unassigned custody
-exists in a requested nonempty inventory and that feature was not
-negotiated, the data server MUST return NFS4ERR_NOTSUPP rather than
-an incomplete inventory. The ceea_maxcount zero capability probe
-still returns its specified empty result.
+A metadata server issuing CHUNK_ESCROW_ENUMERATE on a clientid with
+EXCHGID4_FLAG_USE_PNFS_CONTROL negotiated asserts support for this
+custody inventory, including zero-valued unassigned entries. The
+data server MUST include those entries under either coupling model;
+EXCHGID4_FLAG_USE_TRUST_STATEID is not required. The metadata server
+MUST NOT use a zero-valued inventory entry as a named escrow or
+adoption identity. The ceea_maxcount zero capability probe retains
+its specified empty result. Control-purpose and issuer checks apply
+before either a probe or inventory is processed.
 
 Pagination uses ceea_cookie: on the first call the
 caller supplies an empty cookie; the data server
@@ -7927,6 +7977,21 @@ epoch and epoch_expires_at values in a single
 step, and subsequent CHUNK_ESCROW_INSTALL,
 CHUNK_ESCROW_RELEASE, and CHUNK_ESCROW_ENUMERATE
 operations from the new epoch are accepted.
+
+For loose chunk-file fencing, successful TAKEOVER also binds the
+caller's control clientid, within its authorized issuer scope, to
+the accepted epoch and lease. The same-epoch renewal form can
+establish or refresh that binding under its existing proof checks.
+Each metadata server incarnation MUST use distinct control client
+owners and clientids; a previous incarnation's sessions MUST NOT
+acquire a new epoch binding merely because their principal matches.
+An epoch advance invalidates prior-epoch fencing bindings and MUST
+serialize with their in-flight fencing changes. A new control
+clientid requires a successful authenticated TAKEOVER or renewal
+before it can perform the custody-producing SETATTR fence. This
+binding adds no field or operation; it supplies the incarnation
+check that SETATTR itself cannot carry. Escrow operations retain
+their explicit epoch fields and existing validation rules.
 Concurrent takeovers serialize: exactly one
 same-expected-prior request wins, and any other
 sees NFS4ERR_STALE_MDS_EPOCH on its second
@@ -8706,21 +8771,17 @@ semantically-invalid bytes with a correctly computed checksum will
 have those bytes accepted.  The residual risk differs per
 authentication model:
 
--  Under AUTH_SYS with loose coupling, the residual risk is
-   essentially the pre-existing attack surface of NFSv3 writes:
-   any host that can reach the data server with a valid uid can
-   write nonsense to chunks that uid owns.  This is the Flex
-   Files v1 authorization model, which flexible file v2 layout inherits
-   without modification for this path.
+-  Under AUTH_SYS with loose coupling, file access uses the
+   synthetic credentials. Clients enforce their layout-assigned
+   writer tags and repair designations. RPC-over-TLS can protect
+   the connection but does not authenticate those metadata-server
+   assignments or replace the cooperative client trust model.
 
--  Under RPCSEC_GSS or TLS with mutual authentication, the
-   residual risk reduces to: only the authenticated client
-   can write nonsense into chunks it owns.  Cross-client
-   corruption is prevented because the data server verifies the
-   principal before accepting the write.  The remaining
-   exposure is at the client's own integrity: any deployment
-   that relies on data integrity above the wire MUST apply
-   application-level content validation.
+-  Under trusted or backend-only coupling, the data server enforces
+   that model's principal, grant, and writer-binding checks.
+   RPCSEC_GSS or TLS protection does not substitute for those
+   authorization checks. Applications requiring validation of
+   authorized writers' content still need application-level checks.
 
 Flexible file v2 layout does not attempt to defend against this
 authenticated-but-malicious case.  The checksum mechanism is a
@@ -8733,9 +8794,11 @@ entitled to destroy the content of chunks it owns.
 Trusted grant expiry and revocation preserve lock custody through
 metadata server escrow under {{Section 4.4.8 of I-D.haynes-nfsv4-flexfiles-v2-layout}}.
 The repair and adoption rules provide the controlled release path.
-Backend-only coupling follows its control protocol while preserving
-the same chunk-lock continuity invariant. Timer expiration alone is
-not a repair-completion event.
+Backend-only coupling follows its control protocol. Loose coupling
+uses the synthetic-credential fence and drain barrier followed by
+explicit escrow/repair settlement. All models preserve the same
+chunk-lock continuity invariant. Timer expiration alone is not a
+repair-completion event.
 
 ##  Error Code Information Disclosure
 
