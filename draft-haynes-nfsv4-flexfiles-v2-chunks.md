@@ -1352,19 +1352,20 @@ Data server:
    resulting chunks without interpreting their contents.
 
 An entity MAY simultaneously hold more than one of these roles
-with respect to a given data server, with each role bound to a
-distinct session.  A metadata server that opens a control
-session to a data server (presenting EXCHGID4_FLAG_USE_PNFS_MDS
-at EXCHANGE_ID; see {{Section 4.4.2 of I-D.haynes-nfsv4-flexfiles-v2-layout}})
-issues TRUST_STATEID, REVOKE_STATEID, and BULK_REVOKE_STATEID on
-that session; on a separate client-side session (presenting
-EXCHGID4_FLAG_USE_NON_PNFS), the same metadata server MAY also
-issue CHUNK operations as a data-path client.  A data server
-MUST NOT assume that the metadata server is not also one of its
-clients; it distinguishes metadata-server-only operations from client-side
-operations using the requested session role and authenticated issuer
-authorization. Role flags alone do not grant authority; the same
-principal can perform both roles on separate sessions.
+with respect to a given data server, using distinct clientids and
+the sessions belonging to each role. A metadata server negotiates
+EXCHGID4_FLAG_USE_PNFS_CONTROL for its control clientid with the
+EXCHGID4_FLAG_USE_PNFS_DS server-role request (see
+{{Section 4.4.2 of I-D.haynes-nfsv4-flexfiles-v2-layout}}). Imported trusted stateid
+operations also require EXCHGID4_FLAG_USE_TRUST_STATEID. On an
+ordinary data-client identity requesting EXCHGID4_FLAG_USE_PNFS_DS
+without the control-purpose bit, the same metadata server MAY
+issue CHUNK operations as a data-path client under that role's
+authorization rules. A data server MUST NOT assume that a metadata
+server cannot also be its client. Control-purpose negotiation and
+authenticated issuer authorization distinguish control operations;
+the flag alone grants no authority. The same principal can perform
+both roles through their separate clientids and sessions.
 
 A data server MAY likewise act as a client of another data
 server -- for example, when selected as the repair actor by an
@@ -2303,11 +2304,12 @@ when issued by the metadata server:
 -  EXCHANGE_ID, CREATE_SESSION, DESTROY_SESSION,
    BIND_CONN_TO_SESSION, DESTROY_CLIENTID ({{RFC8881}} Sections
    18.35, 18.36, 18.37, 18.34, 18.50): control-session
-   management.  The metadata server sets
-   EXCHGID4_FLAG_USE_PNFS_MDS in its EXCHANGE_ID.  A data
-   server applies the feature negotiation and authenticated issuer
-   checks in {{Section 4.4.2 of I-D.haynes-nfsv4-flexfiles-v2-layout}} before accepting
-   imported trusted stateid operations.
+   management. For imported trusted stateid and metadata-server
+   escrow operations, the metadata server negotiates
+   EXCHGID4_FLAG_USE_PNFS_CONTROL with the data-server role. The
+   data server applies the purpose and authenticated issuer checks
+   in {{Section 4.4.2 of I-D.haynes-nfsv4-flexfiles-v2-layout}}; imported trusted
+   stateid operations also require EXCHGID4_FLAG_USE_TRUST_STATEID.
 -  TRUST_STATEID, REVOKE_STATEID, BULK_REVOKE_STATEID: required only
    for FFV2_COUPLING_TRUSTED_STATEID, using the imported protocol.
    A backend-only deployment does not require these operations.
@@ -7561,7 +7563,7 @@ NFS4ERR_NOTSUPP:
 
 NFS4ERR_PERM:
 :  the request arrived on a session whose owning
-   client did not present EXCHGID4_FLAG_USE_PNFS_MDS
+   clientid has not negotiated EXCHGID4_FLAG_USE_PNFS_CONTROL
    (see {{Section 4.4.2 of I-D.haynes-nfsv4-flexfiles-v2-layout}}).
 
 NFS4ERR_SERVERFAULT:
@@ -7663,7 +7665,7 @@ NFS4ERR_NOTSUPP:
 
 NFS4ERR_PERM:
 :  the request arrived on a session whose owning
-   client did not present EXCHGID4_FLAG_USE_PNFS_MDS
+   clientid has not negotiated EXCHGID4_FLAG_USE_PNFS_CONTROL
    (see {{Section 4.4.2 of I-D.haynes-nfsv4-flexfiles-v2-layout}}).
 
 NFS4ERR_SERVERFAULT:
@@ -7826,7 +7828,7 @@ NFS4ERR_NOTSUPP:
 
 NFS4ERR_PERM:
 :  the request arrived on a session whose owning
-   client did not present EXCHGID4_FLAG_USE_PNFS_MDS
+   clientid has not negotiated EXCHGID4_FLAG_USE_PNFS_CONTROL
    (see {{Section 4.4.2 of I-D.haynes-nfsv4-flexfiles-v2-layout}}).
 
 NFS4ERR_SERVERFAULT:
@@ -7978,7 +7980,7 @@ NFS4ERR_NOTSUPP:
 
 NFS4ERR_PERM:
 :  the request arrived on a session whose owning
-   client did not present EXCHGID4_FLAG_USE_PNFS_MDS
+   clientid has not negotiated EXCHGID4_FLAG_USE_PNFS_CONTROL
    (see {{Section 4.4.2 of I-D.haynes-nfsv4-flexfiles-v2-layout}}).
 
 NFS4ERR_SERVERFAULT:
