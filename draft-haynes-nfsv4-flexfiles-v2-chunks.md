@@ -1365,7 +1365,7 @@ metadata-server-directed CB_CHUNK_REPAIR.  Independent of the actor role,
 any entity may operate as encoding-aware (issuing CHUNK
 operations directly against data servers) or encoding-unaware
 (operating through the proxy server mediated READ / WRITE path
-described in the proxy server draft).  Proxy-server registration
+described in the proxy server document).  Proxy-server registration
 carries the encoding capability
 explicitly; direct pNFS clients reveal their encoding posture
 implicitly through the operations they issue.
@@ -9110,7 +9110,7 @@ The layout and chunk declarations are interdependent. Extract the
 sentinel-marked declarations from both {{I-D.haynes-nfsv4-flexfiles-v2-layout}} and
 this document and insert them into the appropriate
 parts of the NFSv4.2 XDR in {{RFC7863}}. Order declarations by their
-type dependencies before compilation; concatenating either draft
+type dependencies before compilation; concatenating either document
 to the base file is insufficient. The operation and callback
 dispatch blocks amend existing unions rather than define new ones.
 The trusted stateid protocol supplies its own declarations and
