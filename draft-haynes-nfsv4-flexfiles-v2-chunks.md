@@ -144,6 +144,10 @@ This document specifies the chunk substrate, consistency model, data operations,
 It is part of a family of specifications extending Parallel NFS
 (pNFS), which separates metadata management from data access.
 
+The consistency goal of the flexible file v2 layout is RAID
+consistency across the shards that make up an encoded stripe, not
+POSIX write ordering across arbitrary application writes.
+
 --- note_Note_to_Readers
 
 This is an individual submission and does not reflect Working Group
@@ -155,6 +159,10 @@ consensus. Source and discussion information appear above.
 
 Parallel NFS (pNFS) separates file metadata management from data
 access on storage devices. This document specifies the chunk substrate, consistency model, data operations, escrow operations, repair callback, and integrity mechanisms used by the Flexible File Version 2 Layout Type.
+
+The consistency goal of the flexible file v2 layout is RAID
+consistency across the shards that make up an encoded stripe, not
+POSIX write ordering across arbitrary application writes.
 
 The layout, device addressing, and trusted stateid binding are
 specified in {{I-D.haynes-nfsv4-flexfiles-v2-layout}}.
