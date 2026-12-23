@@ -7,6 +7,18 @@
     [
       "encoding types defined in this document -- i.e., every",
       "encoding types named by the layout -- i.e., every"
+    ],
+    [
+      "In the Flexible File Version 1 Layout Type ({{RFC8435}}), the data path\nbetween client and data server was NFSv3 ({{RFC1813}}); the\noperations a client sent to a data file were limited to READ,\nWRITE, and COMMIT, and the operations the metadata server sent on\nits control plane to the data server were limited to GETATTR,\nSETATTR, CREATE, and REMOVE.  An NFSv4.2 data server, as used by\nthe Flexible File Version 2 Layout Type, exposes a much larger\noperation set.  This section defines which operations a client MAY\nsend to a data file, which operations the metadata server MAY\nsend, and which operations a data server MUST reject.",
+      "For NFSv4.2 data files, this section defines which operations a\nclient MAY send, which operations the metadata server MAY send,\nand which operations a data server MUST reject. Chunked encodings\nuse the CHUNK operations defined in {{sec-new-ops}}. PASSTHROUGH\nalso supports older NFS versions; their client data operations are\nspecified in {{sec-passthrough-data-ops}} and use the protocol\nversion advertised under {{sec-ff_device_addr4}}."
+    ],
+    [
+      "client operations on the data file follow the same pattern as\nthe File Layout Type in {{Section 13.6 of RFC8881}} and the\nFlexible File Version 1 Layout Type in {{RFC8435}}:",
+      "data transfer and write stability use READ, WRITE, and COMMIT.\nFor NFSv3, these operations are defined in {{!RFC1813}} and carry\nno stateid. For NFSv4, their definitions are in {{RFC8881}}. The\ncoupling model and stateid rules are specified in\n{{sec-state-locking}}; the trusted stateid binding is specified in\n{{sec-tight-coupling-control}}.\n\nThe following operation requirements apply to NFSv4 data files.\nOperations defined in NFSv4.2 are permitted only when the device\nadvertises NFSv4.2."
+    ],
+    [
+      "### PASSTHROUGH Data Files (FFV2_ENCODING_PASSTHROUGH)\n",
+      "### PASSTHROUGH Data Files (FFV2_ENCODING_PASSTHROUGH) {#sec-passthrough-data-ops}\n"
     ]
   ],
   "publication_wording_rules": [

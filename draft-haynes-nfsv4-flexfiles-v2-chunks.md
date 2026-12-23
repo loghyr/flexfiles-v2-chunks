@@ -70,12 +70,12 @@ normative:
     seriesinfo:
       Internet-Draft: draft-haynes-nfsv4-trusted-stateids-00
     date: 2026-12-23
+  RFC1813: null
   RFC7861: null
   RFC7862: null
   RFC7863: null
   RFC8126: null
   RFC8434: null
-  RFC8435: null
   RFC8881: null
   RFC8949: null
   RFC9052: null
@@ -131,7 +131,6 @@ informative:
     - org: OpenZFS
     target: https://openzfs.github.io/openzfs-docs/Basic%20Concepts/Checksums.html
     date: false
-  RFC1813: null
   RFC1950: null
   RFC2083: null
   RFC3720: null
@@ -2251,16 +2250,13 @@ Authenticated malicious client protection:
 
 # NFSv4.2 Operations Allowed to Data Files {#sec-ds-ops}
 
-In the Flexible File Version 1 Layout Type ({{RFC8435}}), the data path
-between client and data server was NFSv3 ({{RFC1813}}); the
-operations a client sent to a data file were limited to READ,
-WRITE, and COMMIT, and the operations the metadata server sent on
-its control plane to the data server were limited to GETATTR,
-SETATTR, CREATE, and REMOVE.  An NFSv4.2 data server, as used by
-the Flexible File Version 2 Layout Type, exposes a much larger
-operation set.  This section defines which operations a client MAY
-send to a data file, which operations the metadata server MAY
-send, and which operations a data server MUST reject.
+For NFSv4.2 data files, this section defines which operations a
+client MAY send, which operations the metadata server MAY send,
+and which operations a data server MUST reject. Chunked encodings
+use the CHUNK operations defined in {{sec-new-ops}}. PASSTHROUGH
+also supports older NFS versions; their client data operations are
+specified in {{sec-passthrough-data-ops}} and use the protocol
+version advertised under {{Section 5.1 of I-D.haynes-nfsv4-flexfiles-v2-layout}}.
 
 The restrictions below apply only to operations directed at a data
 file on a data server.  Clients retain the full NFSv4.2 operation
@@ -2499,13 +2495,20 @@ is not required to include an encoding implementation.  The
 delegation rule above accommodates a metadata server that has
 geometry knowledge only.
 
-### PASSTHROUGH Data Files (FFV2_ENCODING_PASSTHROUGH)
+### PASSTHROUGH Data Files (FFV2_ENCODING_PASSTHROUGH) {#sec-passthrough-data-ops}
 
 For a mirror whose ffv2m_encoding_type_data is
 FFV2_ENCODING_PASSTHROUGH (see {{Section 10 of I-D.haynes-nfsv4-flexfiles-v2-layout}}),
-client operations on the data file follow the same pattern as
-the File Layout Type in {{Section 13.6 of RFC8881}} and the
-Flexible File Version 1 Layout Type in {{RFC8435}}:
+data transfer and write stability use READ, WRITE, and COMMIT.
+For NFSv3, these operations are defined in {{RFC1813}} and carry
+no stateid. For NFSv4, their definitions are in {{RFC8881}}. The
+coupling model and stateid rules are specified in
+{{Section 4.3 of I-D.haynes-nfsv4-flexfiles-v2-layout}}; the trusted stateid binding is specified in
+{{Section 4.4 of I-D.haynes-nfsv4-flexfiles-v2-layout}}.
+
+The following operation requirements apply to NFSv4 data files.
+Operations defined in NFSv4.2 are permitted only when the device
+advertises NFSv4.2.
 
 Required:
 
