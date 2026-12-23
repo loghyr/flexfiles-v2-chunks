@@ -90,6 +90,7 @@ normative:
     seriesinfo:
       Internet-Draft: draft-haynes-nfsv4-trusted-stateids-00
     date: 2026-12-23
+    target: https://github.com/loghyr/trusted-stateids
   RFC1813: null
   RFC7861: null
   RFC7862: null
