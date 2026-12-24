@@ -26,10 +26,28 @@ venue:
 author:
 - ins: T. Haynes
   name: Thomas Haynes
-  organization: Hammerspace
   email: loghyr@gmail.com
+  org: Hammerspace
 normative:
-  I-D.haynes-nfsv4-flexfiles-v2-delta-writes: null
+  I-D.haynes-nfsv4-flexfiles-v2:
+    title: Parallel NFS (pNFS) Flexible File Layout Version 2
+    author:
+    - ins: T. Haynes
+      name: Thomas Haynes
+    seriesinfo:
+      Internet-Draft: draft-haynes-nfsv4-flexfiles-v2-10
+    date: '2026-12-24'
+    target: https://datatracker.ietf.org/doc/html/draft-haynes-nfsv4-flexfiles-v2-10
+    display: BASE
+  I-D.haynes-nfsv4-flexfiles-v2-delta-writes:
+    title: Delta-Write Extension for the Flexible File Version 2 Layout Type
+    author:
+    - ins: T. Haynes
+      name: Thomas Haynes
+    seriesinfo:
+      Internet-Draft: draft-haynes-nfsv4-flexfiles-v2-delta-writes-01
+    date: '2026-12-24'
+    target: https://datatracker.ietf.org/doc/html/draft-haynes-nfsv4-flexfiles-v2-delta-writes-01
   I-D.haynes-nfsv4-flexfiles-v2-encoding-registry:
     title: Encoding Framework and Registry for the Flexible File Version 2 Layout
       Type
@@ -38,19 +56,9 @@ normative:
       name: Thomas Haynes
     seriesinfo:
       Internet-Draft: draft-haynes-nfsv4-flexfiles-v2-encoding-registry-00
-    date: '2026-12-23'
-    target: https://github.com/loghyr/flexfiles-v2-encoding-registry
+    date: '2026-12-24'
+    target: https://datatracker.ietf.org/doc/html/draft-haynes-nfsv4-flexfiles-v2-encoding-registry-00
     display: ENCODINGS
-  I-D.haynes-nfsv4-flexfiles-v2-layout:
-    title: The Flexible File Version 2 Layout Type
-    author:
-    - ins: T. Haynes
-      name: Thomas Haynes
-    seriesinfo:
-      Internet-Draft: draft-haynes-nfsv4-flexfiles-v2-layout-00
-    date: '2026-12-23'
-    target: https://github.com/loghyr/flexfiles-v2-layout
-    display: LAYOUT
   I-D.haynes-nfsv4-flexfiles-v2-mojette:
     title: Mojette Transform Encodings for the Flexible File Version 2 Layout
       Type
@@ -59,8 +67,8 @@ normative:
       name: Thomas Haynes
     seriesinfo:
       Internet-Draft: draft-haynes-nfsv4-flexfiles-v2-mojette-00
-    date: '2026-12-23'
-    target: https://github.com/loghyr/flexfiles-v2-mojette
+    date: '2026-12-24'
+    target: https://datatracker.ietf.org/doc/html/draft-haynes-nfsv4-flexfiles-v2-mojette-00
     display: MOJETTE
   I-D.haynes-nfsv4-flexfiles-v2-passthrough:
     title: PASSTHROUGH Encoding for the Flexible File Version 2 Layout Type
@@ -69,8 +77,8 @@ normative:
       name: Thomas Haynes
     seriesinfo:
       Internet-Draft: draft-haynes-nfsv4-flexfiles-v2-passthrough-00
-    date: '2026-12-23'
-    target: https://github.com/loghyr/flexfiles-v2-passthrough
+    date: '2026-12-24'
+    target: https://datatracker.ietf.org/doc/html/draft-haynes-nfsv4-flexfiles-v2-passthrough-00
     display: PASSTHROUGH
   I-D.haynes-nfsv4-flexfiles-v2-replicated:
     title: REPLICATED Encoding for the Flexible File Version 2 Layout Type
@@ -79,8 +87,8 @@ normative:
       name: Thomas Haynes
     seriesinfo:
       Internet-Draft: draft-haynes-nfsv4-flexfiles-v2-replicated-00
-    date: '2026-12-23'
-    target: https://github.com/loghyr/flexfiles-v2-replicated
+    date: '2026-12-24'
+    target: https://datatracker.ietf.org/doc/html/draft-haynes-nfsv4-flexfiles-v2-replicated-00
     display: REPLICATED
   I-D.haynes-nfsv4-trusted-stateids:
     title: pNFS Trusted Stateid Control Protocol
@@ -89,8 +97,8 @@ normative:
       name: Thomas Haynes
     seriesinfo:
       Internet-Draft: draft-haynes-nfsv4-trusted-stateids-00
-    date: 2026-12-23
-    target: https://github.com/loghyr/trusted-stateids
+    date: '2026-12-24'
+    target: https://datatracker.ietf.org/doc/html/draft-haynes-nfsv4-trusted-stateids-00
   RFC1813: null
   RFC7861: null
   RFC7862: null
@@ -128,8 +136,8 @@ informative:
       name: Thomas Haynes
     seriesinfo:
       Internet-Draft: draft-haynes-nfsv4-flexfiles-v2-requirements-00
-    date: '2026-12-23'
-    target: https://github.com/loghyr/flexfiles-v2-requirements
+    date: '2026-12-24'
+    target: https://datatracker.ietf.org/doc/html/draft-haynes-nfsv4-flexfiles-v2-requirements-00
     display: REQUIREMENTS
   IEEE802-3:
     title: IEEE Standard for Ethernet
@@ -185,7 +193,7 @@ consistency across the shards that make up an encoded stripe, not
 POSIX write ordering across arbitrary application writes.
 
 The layout, device addressing, and trusted stateid binding are
-specified in {{I-D.haynes-nfsv4-flexfiles-v2-layout}}.
+specified in {{I-D.haynes-nfsv4-flexfiles-v2}}.
 
 # Requirements Language
 
@@ -640,7 +648,7 @@ requires a keyed MAC or signature; see
 There are three writing modes for erasure coding, aligned with
 the three workload classes in {{Section 5 of I-D.haynes-nfsv4-flexfiles-v2-requirements}}.  The mode is
 selected by the metadata server using FFV2_FLAGS_ONLY_ONE_WRITER
-in the ffv2l_flags in the ffv2_layout4 (see {{Section 6.10 of I-D.haynes-nfsv4-flexfiles-v2-layout}})
+in the ffv2l_flags in the ffv2_layout4 (see {{Section 6.10 of I-D.haynes-nfsv4-flexfiles-v2}})
 to inform the client whether it is the only writer to the file
 or not, and by the client's own understanding of its workload
 class when the flag is unset.
@@ -749,7 +757,8 @@ distinct paths, as shown in {{fig-repair-topology}}.
      (1)   Reporting client LAYOUTERRORs to the metadata server.
      (2a)  Metadata server selects a repair actor (may be a
            client -- possibly the reporting client -- a data
-           server with the required repair capabilities, or a proxy server).
+           server with the required repair capabilities, or a
+           proxy server).
      (2b)  Metadata server escrows the chunk lock and issues
            CB_CHUNK_REPAIR to the selected repair actor.
      (3)   Repair actor adopts the lock and drives the repair.
@@ -765,7 +774,7 @@ client, any data server with the required client and repair
 capabilities, or
 the proxy server (in a proxy server deployment); the selection
 is analogous to the way the metadata server assigns per-mirror
-priority via ffv2ds_efficiency (see {{Section 9.1 of I-D.haynes-nfsv4-flexfiles-v2-layout}}): the
+priority via ffv2ds_efficiency (see {{Section 9.1 of I-D.haynes-nfsv4-flexfiles-v2}}): the
 protocol does not prescribe the selection algorithm, and each
 deployment MAY tune its policy.
 
@@ -1039,7 +1048,7 @@ The multiple writer write sequence is:
 
 1. The client selects a unique cohort pair `(cwa_cohort_id,
    cwa_client_id)` for this transaction.  cwa_client_id is the client's
-   layout-granted ffv2m_client_id (see {{Section 6.9 of I-D.haynes-nfsv4-flexfiles-v2-layout}}); the
+   layout-granted ffv2m_client_id (see {{Section 6.9 of I-D.haynes-nfsv4-flexfiles-v2}}); the
    cwa_cohort_id is a per-writer opaque identifier the client picks
    distinct per transaction.
 
@@ -1378,7 +1387,7 @@ with respect to a given data server, using distinct clientids and
 the sessions belonging to each role. A metadata server negotiates
 EXCHGID4_FLAG_USE_PNFS_CONTROL for its control clientid with the
 EXCHGID4_FLAG_USE_PNFS_DS server-role request (see
-{{Section 4.4.2 of I-D.haynes-nfsv4-flexfiles-v2-layout}}). Imported trusted stateid
+{{Section 4.4.2 of I-D.haynes-nfsv4-flexfiles-v2}}). Imported trusted stateid
 operations also require EXCHGID4_FLAG_USE_TRUST_STATEID. On an
 ordinary data-client identity requesting EXCHGID4_FLAG_USE_PNFS_DS
 without the control-purpose bit, the same metadata server MAY
@@ -1446,7 +1455,7 @@ Network partitions:
    added by the metadata server; see
    {{sec-repair-selection}}).  A metadata server partitioned from a data
    server follows the selected coupling model's recovery rules.
-   Trusted authorization loss follows {{Section 4.4.6 of I-D.haynes-nfsv4-flexfiles-v2-layout}};
+   Trusted authorization loss follows {{Section 4.4.6 of I-D.haynes-nfsv4-flexfiles-v2}};
    loose access requires fencing and drain before recovery changes
    custody or admits conflicting access. An unreachable device stays
    excluded until safe reintroduction is possible.
@@ -1494,7 +1503,7 @@ Client failure while holding locks:
 
 : a failed client's data access is withdrawn through the selected
   coupling model. Loose coupling requires synthetic-credential
-  fencing and the drain barrier in {{Section 4.2 of I-D.haynes-nfsv4-flexfiles-v2-layout}};
+  fencing and the drain barrier in {{Section 4.2 of I-D.haynes-nfsv4-flexfiles-v2}};
   metadata-server lease expiry or layout recall alone does not
   notify the data server or withdraw that access.
   If its outstanding chunk locks were simply dropped, the
@@ -1843,8 +1852,8 @@ ordering guarantees MUST serialize such writes externally, for
 example via NFSv4 byte range locks ({{RFC8881}}, Section 12).
 The chunk size that bounds the atomicity unit for a given file
 is the product of ffv2m_striping_unit_size and the stripe width
-W in {{Section 7 of I-D.haynes-nfsv4-flexfiles-v2-layout}}; applications can query
-fattr4_coding_block_size (see {{Section 18 of I-D.haynes-nfsv4-flexfiles-v2-layout}})
+W in {{Section 7 of I-D.haynes-nfsv4-flexfiles-v2}}; applications can query
+fattr4_coding_block_size (see {{Section 18 of I-D.haynes-nfsv4-flexfiles-v2}})
 to learn the effective chunk size and align their writes
 accordingly.
 
@@ -2155,7 +2164,7 @@ Repair termination:
 Trust recovery:
 :  After restart, trusted grants follow the control specification's
    record recovery or issuer-withdrawal rules in
-   {{Section 4.4.10 of I-D.haynes-nfsv4-flexfiles-v2-layout}}. Restored grants retain their
+   {{Section 4.4.10 of I-D.haynes-nfsv4-flexfiles-v2}}. Restored grants retain their
    original identities and valid lifetimes. Recovery does not assume
    an implicit pending-revalidation state or extend an old deadline.
 
@@ -2306,7 +2315,7 @@ and which operations a data server MUST reject. Chunked encodings
 use the CHUNK operations defined in {{sec-new-ops}}. PASSTHROUGH
 also supports older NFS versions; their client data operations are
 specified in {{sec-passthrough-data-ops}} and use the protocol
-version advertised under {{Section 5.1 of I-D.haynes-nfsv4-flexfiles-v2-layout}}.
+version advertised under {{Section 5.1 of I-D.haynes-nfsv4-flexfiles-v2}}.
 
 The restrictions below apply only to operations directed at a data
 file on a data server.  Clients retain the full NFSv4.2 operation
@@ -2341,7 +2350,7 @@ when issued by the metadata server:
    new metadata-level file.  On a storage device advertising
    FFV2_COUPLING_SYNTHETIC_UIDS, SETATTR also carries the
    synthetic uid and gid rotation that fences clients
-   ({{Section 4.2 of I-D.haynes-nfsv4-flexfiles-v2-layout}}).
+   ({{Section 4.2 of I-D.haynes-nfsv4-flexfiles-v2}}).
 -  CREATE ({{Section 18.4 of RFC8881}}): the metadata server's own
    allocation of data files on the data server.
 -  REMOVE ({{Section 18.25 of RFC8881}}): cleanup on metadata server file
@@ -2357,7 +2366,7 @@ when issued by the metadata server:
    escrow operations, the metadata server negotiates
    EXCHGID4_FLAG_USE_PNFS_CONTROL with the data-server role. The
    data server applies the purpose and authenticated issuer checks
-   in {{Section 4.4.2 of I-D.haynes-nfsv4-flexfiles-v2-layout}}; imported trusted
+   in {{Section 4.4.2 of I-D.haynes-nfsv4-flexfiles-v2}}; imported trusted
    stateid operations also require EXCHGID4_FLAG_USE_TRUST_STATEID.
 -  TRUST_STATEID, REVOKE_STATEID, BULK_REVOKE_STATEID: required only
    for FFV2_COUPLING_TRUSTED_STATEID, using the imported protocol.
@@ -2396,7 +2405,7 @@ fattr4_chunked_data_file = TRUE:
 Live TRUST_STATEID entry for the file:
 
 : Under trusted-stateid tight coupling
-  ({{Section 4.4 of I-D.haynes-nfsv4-flexfiles-v2-layout}}), a live trust entry for the
+  ({{Section 4.4 of I-D.haynes-nfsv4-flexfiles-v2}}), a live trust entry for the
   file registered via TRUST_STATEID
   identifies the file as under flexible file v2 layout
   management.  This is a
@@ -2453,11 +2462,11 @@ backend protocol's data-stateid rules.
 OPEN, share-mode coordination, byte-range locks, and delegations
 remain metadata server responsibilities. Chunk-range locks use
 CHUNK_LOCK and chunk_owner4, independently of layout sequencing.
-The mandatory-lock restriction in {{Section 4.3 of I-D.haynes-nfsv4-flexfiles-v2-layout}} remains
+The mandatory-lock restriction in {{Section 4.3 of I-D.haynes-nfsv4-flexfiles-v2}} remains
 applicable; chunk locks do not replace NFSv4 mandatory byte-range
 lock enforcement.
 
-For trusted grants, {{Section 4.4.3 of I-D.haynes-nfsv4-flexfiles-v2-layout}} defines identity,
+For trusted grants, {{Section 4.4.3 of I-D.haynes-nfsv4-flexfiles-v2}} defines identity,
 mode, client tag, physical authorization, and common-layout scope.
 Different identities can hold concurrent grants; possessing the
 common layout stateid does not authorize a different identity.
@@ -2554,8 +2563,8 @@ data transfer and write stability use READ, WRITE, and COMMIT.
 For NFSv3, these operations are defined in {{RFC1813}} and carry
 no stateid. For NFSv4, their definitions are in {{RFC8881}}. The
 coupling model and stateid rules are specified in
-{{Section 4.3 of I-D.haynes-nfsv4-flexfiles-v2-layout}}; the trusted stateid binding is specified in
-{{Section 4.4 of I-D.haynes-nfsv4-flexfiles-v2-layout}}.
+{{Section 4.3 of I-D.haynes-nfsv4-flexfiles-v2}}; the trusted stateid binding is specified in
+{{Section 4.4 of I-D.haynes-nfsv4-flexfiles-v2}}.
 
 The following operation requirements apply to NFSv4 data files.
 Operations defined in NFSv4.2 are permitted only when the device
@@ -2663,7 +2672,7 @@ that has identified the file as a chunked data file (see
    {{sec-BULK_REVOKE_STATEID}}).  These are metadata-server-to-data-server
    control-plane operations; a data server rejects them with
    NFS4ERR_PERM when received on a client session (see
-   {{Section 4.4.2 of I-D.haynes-nfsv4-flexfiles-v2-layout}}).
+   {{Section 4.4.2 of I-D.haynes-nfsv4-flexfiles-v2}}).
 
 -  NFSv4 READ, WRITE, and COMMIT ({{RFC8881}} Sections 18.22,
    18.32, 18.3).  Chunked data files use CHUNK_READ,
@@ -2795,7 +2804,7 @@ integrity ({{Section 3 of I-D.haynes-nfsv4-flexfiles-v2-replicated}}).
 
 NFS4ERR_TRUST_REQUIRED is imported from
 {{I-D.haynes-nfsv4-trusted-stateids}}. Its CHUNK applicability and
-recovery are defined in {{Section 4.4.6 of I-D.haynes-nfsv4-flexfiles-v2-layout}}. The values
+recovery are defined in {{Section 4.4.6 of I-D.haynes-nfsv4-flexfiles-v2}}. The values
 defined locally follow below.
 
 ~~~ xdr
@@ -2908,7 +2917,7 @@ re-select).  Only NFS4ERR_PAYLOAD_LOST is terminal.
 
 Returned by the client on LAYOUTRETURN to indicate that the
 layout's ffv2m_checksum_algorithm
-({{Section 6.9 of I-D.haynes-nfsv4-flexfiles-v2-layout}}) names a checksum_algorithm4
+({{Section 6.9 of I-D.haynes-nfsv4-flexfiles-v2}}) names a checksum_algorithm4
 ({{sec-checksum4}}) that the client does not implement.
 The client returns the layout with this error code rather
 than attempting CHUNK operations it cannot validate.
@@ -3118,7 +3127,7 @@ Returned by CHUNK_ESCROW_INSTALL, CHUNK_ESCROW_RELEASE, or
 CHUNK_ESCROW_ENUMERATE when the supplied epoch is no longer current
 or its lease has expired, and by CHUNK_ESCROW_TAKEOVER when its epoch
 compare fails. For the loose chunk-file SETATTR fence in
-{{Section 4.2 of I-D.haynes-nfsv4-flexfiles-v2-layout}}, it also reports an unbound, stale, or expired
+{{Section 4.2 of I-D.haynes-nfsv4-flexfiles-v2}}, it also reports an unbound, stale, or expired
 control-clientid incarnation binding. The rejected request MUST NOT
 change owner/group, locks, custody, or private data.
 
@@ -3386,7 +3395,7 @@ cg_gen_id:
 
 cg_client_id:
 :  A 32-bit value established by the metadata server at the time
-   the client's layout is granted (see {{Section 6.9 of I-D.haynes-nfsv4-flexfiles-v2-layout}} and
+   the client's layout is granted (see {{Section 6.9 of I-D.haynes-nfsv4-flexfiles-v2}} and
    ffv2m_client_id).  The metadata server MUST assign distinct
    cg_client_id values to distinct clients that hold concurrent
    write layouts on the same file.  cg_client_id is opaque with
@@ -3514,7 +3523,7 @@ populating ffv2m_client_id at layout-grant time):
 -  Two clients holding concurrent write layouts on the same
    file MUST receive distinct cg_client_id values. Trusted coupling
    additionally follows the issuer-wide client-tag rules in
-   {{Section 4.4.3 of I-D.haynes-nfsv4-flexfiles-v2-layout}}, including READ grants.
+   {{Section 4.4.3 of I-D.haynes-nfsv4-flexfiles-v2}}, including READ grants.
 
 -  The reserved sentinel CHUNK_GUARD_CLIENT_ID_NONE (0x00000000)
    MUST NOT be assigned to any client; {{sec-chunk_guard_none}}
@@ -3524,7 +3533,7 @@ populating ffv2m_client_id at layout-grant time):
    MUST NOT be assigned to any client.
 
 -  A trusted client tag follows the retirement and settlement
-   conditions in {{Section 4.4.3 of I-D.haynes-nfsv4-flexfiles-v2-layout}} before reassignment.
+   conditions in {{Section 4.4.3 of I-D.haynes-nfsv4-flexfiles-v2}} before reassignment.
    Backend-only assignments follow their backend's withdrawal rules.
    Under loose coupling, the prior layout MUST be returned or fenced
    and drained. In every model, all private generations and custody
@@ -3533,7 +3542,7 @@ populating ffv2m_client_id at layout-grant time):
    to simplify diagnosis of stale writes.
 
 -  After metadata server restart, trusted tags follow grant recovery
-   and withdrawal in {{Section 4.4.10 of I-D.haynes-nfsv4-flexfiles-v2-layout}}. Backend-only
+   and withdrawal in {{Section 4.4.10 of I-D.haynes-nfsv4-flexfiles-v2}}. Backend-only
    assignments follow their backend recovery rules. Loose assignments
    MUST be recovered without aliasing active or unsettled owners, or
    old access MUST be fenced and drained and its private state settled
@@ -3572,7 +3581,7 @@ contract locally:
    NFS4ERR_BAD_STATEID.  This (stateid, client_id) binding is
    registered by the metadata server via TRUST_STATEID; an unmatched cg_client_id is
    treated as a stale-layout condition, see
-   {{Section 4.4 of I-D.haynes-nfsv4-flexfiles-v2-layout}}.
+   {{Section 4.4 of I-D.haynes-nfsv4-flexfiles-v2}}.
 
 ### Reserved cg_client_id Value: CHUNK_GUARD_CLIENT_ID_NONE {#sec-chunk_guard_none}
 
@@ -4172,7 +4181,7 @@ Coverage:
 
 The checksum algorithm for a given file is selected by
 the metadata server at LAYOUTGET time and carried in
-the layout (see {{Section 6.9 of I-D.haynes-nfsv4-flexfiles-v2-layout}}).  A client that
+the layout (see {{Section 6.9 of I-D.haynes-nfsv4-flexfiles-v2}}).  A client that
 does not implement the algorithm a layout names returns
 the layout with NFS4ERR_LAYOUT_CHECKSUM_NOT_SUPPORTED
 ({{sec-NFS4ERR_LAYOUT_CHECKSUM_NOT_SUPPORTED}}); the
@@ -4274,7 +4283,7 @@ and operations 92 through 95 (CHUNK_ESCROW_INSTALL,
 CHUNK_ESCROW_RELEASE, CHUNK_ESCROW_ENUMERATE,
 CHUNK_ESCROW_TAKEOVER) are sent by the metadata server to
 storage devices on the metadata-server-to-data-server control session (see
-{{Section 4.4.2 of I-D.haynes-nfsv4-flexfiles-v2-layout}}); they MUST NOT be sent by
+{{Section 4.4.2 of I-D.haynes-nfsv4-flexfiles-v2}}); they MUST NOT be sent by
 pNFS clients.  The escrow control-plane operations (92 through
 95) are available on the metadata-server-to-data-server control session under either
 loose- or tight coupling deployment; the tight coupling section
@@ -4293,7 +4302,7 @@ follows the selected coupling model:
   require write access. Missing trust registration is not an error
   for this model, and NFS4ERR_TRUST_REQUIRED MUST NOT be returned.
 - Trusted entry admission and recovery follow
-  {{Section 4.4.6 of I-D.haynes-nfsv4-flexfiles-v2-layout}}. Authorization-state loss can
+  {{Section 4.4.6 of I-D.haynes-nfsv4-flexfiles-v2}}. Authorization-state loss can
   return NFS4ERR_TRUST_REQUIRED before any operation side effect;
   known invalid, expired, or revoked grants return NFS4ERR_BAD_STATEID.
 - Backend-only entries use their backend authorization, registration,
@@ -4679,7 +4688,7 @@ follows the lock without gaps in which a non-owner could race.
 NFS4ERR_TRUST_REQUIRED:
 :  Missing registration after authorization-state loss under the
    trusted binding. No array member or data side effect was processed;
-   see {{Section 4.4.6 of I-D.haynes-nfsv4-flexfiles-v2-layout}}.
+   see {{Section 4.4.6 of I-D.haynes-nfsv4-flexfiles-v2}}.
 
 NFS4_OK:
 :  every named chunk transitioned to COMMITTED.
@@ -4772,7 +4781,7 @@ The client provides:
 cea_stateid:
 :  the data authorization stateid the metadata server granted for
    this file.  For trusted coupling, admission and
-   missing-registration errors follow {{Section 4.4.6 of I-D.haynes-nfsv4-flexfiles-v2-layout}}.
+   missing-registration errors follow {{Section 4.4.6 of I-D.haynes-nfsv4-flexfiles-v2}}.
 
 cea_offset:
 :  starting chunk index of the affected range (not a byte
@@ -4827,7 +4836,7 @@ per {{sec-ops-client}}).
 NFS4ERR_TRUST_REQUIRED:
 :  Missing registration after authorization-state loss under the
    trusted binding. No array member or data side effect was processed;
-   see {{Section 4.4.6 of I-D.haynes-nfsv4-flexfiles-v2-layout}}.
+   see {{Section 4.4.6 of I-D.haynes-nfsv4-flexfiles-v2}}.
 
 NFS4_OK:
 :  the client's chunk error report has been recorded.
@@ -5025,7 +5034,7 @@ per {{sec-ops-client}}).
 NFS4ERR_TRUST_REQUIRED:
 :  Missing registration after authorization-state loss under the
    trusted binding. No array member or data side effect was processed;
-   see {{Section 4.4.6 of I-D.haynes-nfsv4-flexfiles-v2-layout}}.
+   see {{Section 4.4.6 of I-D.haynes-nfsv4-flexfiles-v2}}.
 
 NFS4_OK:
 :  every named chunk transitioned from PENDING to
@@ -5164,7 +5173,7 @@ The client provides:
 chra_stateid:
 :  the data authorization stateid the metadata server granted for
    this file.  For trusted coupling, admission and
-   missing-registration errors follow {{Section 4.4.6 of I-D.haynes-nfsv4-flexfiles-v2-layout}}.
+   missing-registration errors follow {{Section 4.4.6 of I-D.haynes-nfsv4-flexfiles-v2}}.
 
 chra_offset:
 :  starting chunk index of the range to inspect (not a
@@ -5445,7 +5454,7 @@ chunk_owner4 to the inspector.
 NFS4ERR_TRUST_REQUIRED:
 :  Missing registration after authorization-state loss under the
    trusted binding. No array member or data side effect was processed;
-   see {{Section 4.4.6 of I-D.haynes-nfsv4-flexfiles-v2-layout}}.
+   see {{Section 4.4.6 of I-D.haynes-nfsv4-flexfiles-v2}}.
 
 NFS4_OK:
 :  the chunk headers have been returned.
@@ -5560,7 +5569,7 @@ The client provides:
 cla_stateid:
 :  the data authorization stateid the metadata server granted for
    this file.  For trusted coupling, admission and
-   missing-registration errors follow {{Section 4.4.6 of I-D.haynes-nfsv4-flexfiles-v2-layout}}.
+   missing-registration errors follow {{Section 4.4.6 of I-D.haynes-nfsv4-flexfiles-v2}}.
 
 cla_offset:
 :  starting chunk index of the lock range (not a byte
@@ -5625,7 +5634,7 @@ clr_owner (NFS4ERR_CHUNK_LOCKED case only):
 
 The lock is released by CHUNK_UNLOCK. Under trusted coupling,
 expiry or withdrawal preserves it in metadata server escrow under
-{{Section 4.4.8 of I-D.haynes-nfsv4-flexfiles-v2-layout}}. Backend-only coupling follows its control protocol. Loose coupling
+{{Section 4.4.8 of I-D.haynes-nfsv4-flexfiles-v2}}. Backend-only coupling follows its control protocol. Loose coupling
 fences and drains obsolete credentials, retains held locks, and uses
 explicit escrow installation and adoption. Every model preserves the
 lock-continuity invariant in {{sec-system-model-consistency}}.
@@ -5666,7 +5675,7 @@ proof of designation. All models require the escrow checks below.
 Before displacing a failed writer, the metadata server MUST withdraw
 its mutation access and establish the selected model's drain barrier.
 For loose coupling this is the synthetic-credential barrier in
-{{Section 4.2 of I-D.haynes-nfsv4-flexfiles-v2-layout}}. It MUST preserve existing locks and private
+{{Section 4.2 of I-D.haynes-nfsv4-flexfiles-v2}}. It MUST preserve existing locks and private
 state and use CHUNK_ESCROW_INSTALL to establish named custody before
 ADOPT. Neither fencing nor a client lease expiry unlocks the chunks.
 A new repair context gains private access only through that custody
@@ -5728,7 +5737,7 @@ present cla_owner as their chunk_owner4.
 NFS4ERR_TRUST_REQUIRED:
 :  Missing registration after authorization-state loss under the
    trusted binding. No array member or data side effect was processed;
-   see {{Section 4.4.6 of I-D.haynes-nfsv4-flexfiles-v2-layout}}.
+   see {{Section 4.4.6 of I-D.haynes-nfsv4-flexfiles-v2}}.
 
 NFS4_OK:
 :  the requested chunk range has been locked.
@@ -5825,7 +5834,7 @@ byte offset); the chunk at index N occupies the bytes
 [N * chunk_size, (N + 1) * chunk_size) for encodings with a
 uniform chunk size, where chunk_size is taken from
 ffv2m_striping_unit_size in the file's layout
-({{Section 6.9 of I-D.haynes-nfsv4-flexfiles-v2-layout}}).  For encodings whose parity shards
+({{Section 6.9 of I-D.haynes-nfsv4-flexfiles-v2}}).  For encodings whose parity shards
 have variable sizes (the Mojette family), the parity-shard
 chunks on a given data server may use a smaller per-shard
 chunk size; see {{Section 3 of I-D.haynes-nfsv4-flexfiles-v2-mojette}}.  cra_count is a
@@ -5857,7 +5866,7 @@ cr_checksum:
    from the persisted value it recorded at CHUNK_FINALIZE
    or CHUNK_COMMIT time.  The cs_algorithm field matches
    the layout's ffv2m_checksum_algorithm
-   ({{Section 6.9 of I-D.haynes-nfsv4-flexfiles-v2-layout}}); the cs_value carries the
+   ({{Section 6.9 of I-D.haynes-nfsv4-flexfiles-v2}}); the cs_value carries the
    computed bytes at the length registered for that
    algorithm.  The client uses cr_checksum to detect
    transport corruption between the data server and the
@@ -6033,7 +6042,7 @@ synthetic zero-filled payload.
 NFS4ERR_TRUST_REQUIRED:
 :  Missing registration after authorization-state loss under the
    trusted binding. No array member or data side effect was processed;
-   see {{Section 4.4.6 of I-D.haynes-nfsv4-flexfiles-v2-layout}}.
+   see {{Section 4.4.6 of I-D.haynes-nfsv4-flexfiles-v2}}.
 
 NFS4_OK:
 :  the requested chunks have been returned.
@@ -6132,7 +6141,7 @@ The client provides:
 cra_stateid:
 :  the data authorization stateid the metadata server granted to the
    repair actor.  For trusted coupling, admission and
-   missing-registration errors follow {{Section 4.4.6 of I-D.haynes-nfsv4-flexfiles-v2-layout}}.
+   missing-registration errors follow {{Section 4.4.6 of I-D.haynes-nfsv4-flexfiles-v2}}.
 
 cra_offset:
 :  starting chunk index of the repaired range (not a byte
@@ -6185,7 +6194,7 @@ per {{sec-ops-client}}).
 NFS4ERR_TRUST_REQUIRED:
 :  Missing registration after authorization-state loss under the
    trusted binding. No array member or data side effect was processed;
-   see {{Section 4.4.6 of I-D.haynes-nfsv4-flexfiles-v2-layout}}.
+   see {{Section 4.4.6 of I-D.haynes-nfsv4-flexfiles-v2}}.
 
 NFS4_OK:
 :  the repair confirmation has been recorded.
@@ -6597,7 +6606,7 @@ their targets under the same three predicates.
 NFS4ERR_TRUST_REQUIRED:
 :  Missing registration after authorization-state loss under the
    trusted binding. No array member or data side effect was processed;
-   see {{Section 4.4.6 of I-D.haynes-nfsv4-flexfiles-v2-layout}}.
+   see {{Section 4.4.6 of I-D.haynes-nfsv4-flexfiles-v2}}.
 
 NFS4_OK:
 :  the named chunks have been rolled back.
@@ -6675,7 +6684,7 @@ The client provides:
 cua_stateid:
 :  the data authorization stateid the metadata server granted for
    this file.  For trusted coupling, admission and
-   missing-registration errors follow {{Section 4.4.6 of I-D.haynes-nfsv4-flexfiles-v2-layout}}.
+   missing-registration errors follow {{Section 4.4.6 of I-D.haynes-nfsv4-flexfiles-v2}}.
 
 cua_offset:
 :  starting chunk index of the range to unlock (not a
@@ -6718,7 +6727,7 @@ A client SHOULD issue CHUNK_UNLOCK promptly after
 completing the write, write-repair, or commit sequence
 that the lock guarded. Under trusted coupling, locks not explicitly
 released remain in continuous custody through expiry or withdrawal
-under {{Section 4.4.8 of I-D.haynes-nfsv4-flexfiles-v2-layout}}. Backend-only coupling follows
+under {{Section 4.4.8 of I-D.haynes-nfsv4-flexfiles-v2}}. Backend-only coupling follows
 its control protocol. Loose coupling preserves the lock through
 credential fencing, drain, and explicit custody transfer. All models
 preserve {{sec-system-model-consistency}}. Neither trusted expiry nor
@@ -6736,7 +6745,7 @@ per {{sec-ops-client}}).
 NFS4ERR_TRUST_REQUIRED:
 :  Missing registration after authorization-state loss under the
    trusted binding. No array member or data side effect was processed;
-   see {{Section 4.4.6 of I-D.haynes-nfsv4-flexfiles-v2-layout}}.
+   see {{Section 4.4.6 of I-D.haynes-nfsv4-flexfiles-v2}}.
 
 NFS4_OK:
 :  the named chunks have been unlocked, or no lock was
@@ -6863,7 +6872,7 @@ chunk at zero-based position i within the payload is
 `cwa_client_id` identifies the writer.  It is
 client-presented, metadata-server-assigned: the client presents the
 32-bit layout-granted identity that the metadata server
-established in ffv2m_client_id (see {{Section 6.9 of I-D.haynes-nfsv4-flexfiles-v2-layout}}) at
+established in ffv2m_client_id (see {{Section 6.9 of I-D.haynes-nfsv4-flexfiles-v2}}) at
 layout-grant time; the client MUST NOT substitute any other
 value. Under loose coupling, the data server checks synthetic
 credentials and file access, and records the originating context
@@ -6912,7 +6921,7 @@ write across data servers.
 cwa_checksums, when non-empty, MUST contain one checksum
 entry per chunk in the payload.  Each entry's cs_algorithm
 MUST match ffv2m_checksum_algorithm of the mirror named in
-the layout (see {{Section 6.9 of I-D.haynes-nfsv4-flexfiles-v2-layout}}); a mismatch is rejected
+the layout (see {{Section 6.9 of I-D.haynes-nfsv4-flexfiles-v2}}); a mismatch is rejected
 with NFS4ERR_INVAL.  The data server validates each chunk's
 checksum at CHUNK_WRITE time and rejects mismatched chunks
 with NFS4ERR_IO in the corresponding cwr_block_status slot.
@@ -7164,7 +7173,7 @@ data-server-level locking beyond the per-chunk scope.
 NFS4ERR_TRUST_REQUIRED:
 :  Missing registration after authorization-state loss under the
    trusted binding. No array member or data side effect was processed;
-   see {{Section 4.4.6 of I-D.haynes-nfsv4-flexfiles-v2-layout}}.
+   see {{Section 4.4.6 of I-D.haynes-nfsv4-flexfiles-v2}}.
 
 NFS4_OK:
 :  the chunks have been written and are in the PENDING
@@ -7345,7 +7354,7 @@ by construction):
 cwra_stateid:
 :  the data authorization stateid the metadata server granted to the
    repair actor.  For trusted coupling, admission and
-   missing-registration errors follow {{Section 4.4.6 of I-D.haynes-nfsv4-flexfiles-v2-layout}}.
+   missing-registration errors follow {{Section 4.4.6 of I-D.haynes-nfsv4-flexfiles-v2}}.
 
 cwra_offset:
 :  starting chunk index in the file (not a byte offset).
@@ -7397,7 +7406,7 @@ cwra_checksums:
    match cwa_checksums in CHUNK_WRITE: each entry's
    cs_algorithm MUST match ffv2m_checksum_algorithm of the
    mirror named in the layout
-   ({{Section 6.9 of I-D.haynes-nfsv4-flexfiles-v2-layout}}), with NFS4ERR_INVAL on mismatch.
+   ({{Section 6.9 of I-D.haynes-nfsv4-flexfiles-v2}}), with NFS4ERR_INVAL on mismatch.
 
 cwra_chunks:
 :  the reconstructed chunk payload as an opaque blob,
@@ -7458,7 +7467,7 @@ per {{sec-ops-client}}).
 NFS4ERR_TRUST_REQUIRED:
 :  Missing registration after authorization-state loss under the
    trusted binding. No array member or data side effect was processed;
-   see {{Section 4.4.6 of I-D.haynes-nfsv4-flexfiles-v2-layout}}.
+   see {{Section 4.4.6 of I-D.haynes-nfsv4-flexfiles-v2}}.
 
 NFS4_OK:
 :  the repair-write succeeded.
@@ -7512,13 +7521,13 @@ alongside this document's amendments when assembling NFSv4.2 XDR.
 ### TRUST_STATEID {#sec-TRUST_STATEID}
 
 Operation 89 registers authorization under
-{{Section 4.4 of I-D.haynes-nfsv4-flexfiles-v2-layout}}. It does not assign the layout-control
+{{Section 4.4 of I-D.haynes-nfsv4-flexfiles-v2}}. It does not assign the layout-control
 stateid or authorize a different principal on renewal.
 
 ### REVOKE_STATEID {#sec-REVOKE_STATEID}
 
 Operation 90 withdraws one grant. The additional chunk-lock escrow
-requirements are defined in {{Section 4.4.8 of I-D.haynes-nfsv4-flexfiles-v2-layout}}.
+requirements are defined in {{Section 4.4.8 of I-D.haynes-nfsv4-flexfiles-v2}}.
 
 ### BULK_REVOKE_STATEID {#sec-BULK_REVOKE_STATEID}
 
@@ -7632,7 +7641,7 @@ NFS4ERR_NOTSUPP:
 NFS4ERR_PERM:
 :  the request arrived on a session whose owning
    clientid has not negotiated EXCHGID4_FLAG_USE_PNFS_CONTROL
-   (see {{Section 4.4.2 of I-D.haynes-nfsv4-flexfiles-v2-layout}}).
+   (see {{Section 4.4.2 of I-D.haynes-nfsv4-flexfiles-v2}}).
 
 NFS4ERR_SERVERFAULT:
 :  the data server failed while processing the
@@ -7734,7 +7743,7 @@ NFS4ERR_NOTSUPP:
 NFS4ERR_PERM:
 :  the request arrived on a session whose owning
    clientid has not negotiated EXCHGID4_FLAG_USE_PNFS_CONTROL
-   (see {{Section 4.4.2 of I-D.haynes-nfsv4-flexfiles-v2-layout}}).
+   (see {{Section 4.4.2 of I-D.haynes-nfsv4-flexfiles-v2}}).
 
 NFS4ERR_SERVERFAULT:
 :  the data server failed while processing the
@@ -7900,7 +7909,7 @@ NFS4ERR_NOTSUPP:
 NFS4ERR_PERM:
 :  the request arrived on a session whose owning
    clientid has not negotiated EXCHGID4_FLAG_USE_PNFS_CONTROL
-   (see {{Section 4.4.2 of I-D.haynes-nfsv4-flexfiles-v2-layout}}).
+   (see {{Section 4.4.2 of I-D.haynes-nfsv4-flexfiles-v2}}).
 
 NFS4ERR_SERVERFAULT:
 :  the data server failed while processing the
@@ -8067,7 +8076,7 @@ NFS4ERR_NOTSUPP:
 NFS4ERR_PERM:
 :  the request arrived on a session whose owning
    clientid has not negotiated EXCHGID4_FLAG_USE_PNFS_CONTROL
-   (see {{Section 4.4.2 of I-D.haynes-nfsv4-flexfiles-v2-layout}}).
+   (see {{Section 4.4.2 of I-D.haynes-nfsv4-flexfiles-v2}}).
 
 NFS4ERR_SERVERFAULT:
 :  the data server failed while processing the
@@ -8196,11 +8205,11 @@ ccra_deadline:
    range to completion (CHUNK_REPAIRED on the
    reconstruction path, or CHUNK_UNLOCK on the rollback
    path).  As with `tsa_expire`
-   ({{Section 4.4.7 of I-D.haynes-nfsv4-flexfiles-v2-layout}}), the wall-clock
+   ({{Section 4.4.7 of I-D.haynes-nfsv4-flexfiles-v2}}), the wall-clock
    representation assumes the metadata server and the
    repair actor maintain clock synchronization within one
    metadata-server lease period (see the clock-sync
-   paragraph in {{Section 4.4.7 of I-D.haynes-nfsv4-flexfiles-v2-layout}} for the
+   paragraph in {{Section 4.4.7 of I-D.haynes-nfsv4-flexfiles-v2}} for the
    deployment options when this cannot be guaranteed);
    under skew, missing the deadline is not
    safety-critical because state cannot be corrupted, but
@@ -8710,7 +8719,7 @@ via CB_CHUNK_REPAIR.
 # Security Considerations
 
 The access-control and transport-security requirements in
-{{I-D.haynes-nfsv4-flexfiles-v2-layout}} apply to data operations in this document.
+{{I-D.haynes-nfsv4-flexfiles-v2}} apply to data operations in this document.
 
 ##  Checksum Integrity Scope {#sec-security-checksum-scope}
 
@@ -8721,7 +8730,7 @@ errors, software bugs in the erasure transform.  The threat
 model an individual deployment achieves depends on which
 checksum_algorithm4 ({{sec-checksum4}}) the metadata server
 selects for the file's mirrors via ffv2m_checksum_algorithm
-({{Section 6.9 of I-D.haynes-nfsv4-flexfiles-v2-layout}}):
+({{Section 6.9 of I-D.haynes-nfsv4-flexfiles-v2}}):
 
 Bit-flip-class algorithms (CRC32, CRC32C, Fletcher4):
 :  Detect accidental bit-level corruption with high
@@ -8761,7 +8770,7 @@ CHECKSUM_ALG_NONE:
 Deployments requiring protection against active attackers
 SHOULD select one of the cryptographic algorithms, OR use
 CHECKSUM_ALG_NONE in conjunction with RPC-over-TLS
-({{Section 19.1 of I-D.haynes-nfsv4-flexfiles-v2-layout}}) or RPCSEC_GSS, whichever fits the deployment's
+({{Section 19.1 of I-D.haynes-nfsv4-flexfiles-v2}}) or RPCSEC_GSS, whichever fits the deployment's
 existing security architecture.
 
 An authenticated client is in the "active attacker" role with
@@ -8793,7 +8802,7 @@ entitled to destroy the content of chunks it owns.
 ##  Chunk Lock and Lease Expiry
 
 Trusted grant expiry and revocation preserve lock custody through
-metadata server escrow under {{Section 4.4.8 of I-D.haynes-nfsv4-flexfiles-v2-layout}}.
+metadata server escrow under {{Section 4.4.8 of I-D.haynes-nfsv4-flexfiles-v2}}.
 The repair and adoption rules provide the controlled release path.
 Backend-only coupling follows its control protocol. Loose coupling
 uses the synthetic-credential fence and drain barrier followed by
@@ -9032,7 +9041,7 @@ Layout Type Checksum Algorithm Registry".  Values in this
 registry name the checksum_algorithm4
 ({{sec-checksum4}}) carried in checksum4 on the wire and
 selected per-mirror via ffv2m_checksum_algorithm
-({{Section 6.9 of I-D.haynes-nfsv4-flexfiles-v2-layout}}).
+({{Section 6.9 of I-D.haynes-nfsv4-flexfiles-v2}}).
 
 The registry uses a 32-bit value space.  Registration
 policy is Specification Required {{RFC8126}}; the Designated
@@ -9204,7 +9213,7 @@ makes no compatibility guarantees for them.
 # XDR Assembly
 
 The layout and chunk declarations are interdependent. Extract the
-sentinel-marked declarations from both {{I-D.haynes-nfsv4-flexfiles-v2-layout}} and
+sentinel-marked declarations from both {{I-D.haynes-nfsv4-flexfiles-v2}} and
 this document and insert them into the appropriate
 parts of the NFSv4.2 XDR in {{RFC7863}}. Order declarations by their
 type dependencies before compilation; concatenating either document
