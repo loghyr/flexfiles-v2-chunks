@@ -39,18 +39,8 @@ normative:
     date: '2026-12-24'
     target: https://datatracker.ietf.org/doc/html/draft-haynes-nfsv4-flexfiles-v2-10
     display: BASE
-  I-D.haynes-nfsv4-flexfiles-v2-delta-writes:
-    title: Delta-Write Extension for the Flexible File Version 2 Layout Type
-    author:
-    - ins: T. Haynes
-      name: Thomas Haynes
-    seriesinfo:
-      Internet-Draft: draft-haynes-nfsv4-flexfiles-v2-delta-writes-01
-    date: '2026-12-24'
-    target: https://datatracker.ietf.org/doc/html/draft-haynes-nfsv4-flexfiles-v2-delta-writes-01
   I-D.haynes-nfsv4-flexfiles-v2-encoding-registry:
-    title: Encoding Framework and Registry for the Flexible File Version 2 Layout
-      Type
+    title: Encoding Framework and Registry
     author:
     - ins: T. Haynes
       name: Thomas Haynes
@@ -59,9 +49,18 @@ normative:
     date: '2026-12-24'
     target: https://datatracker.ietf.org/doc/html/draft-haynes-nfsv4-flexfiles-v2-encoding-registry-00
     display: ENCODINGS
+  I-D.haynes-nfsv4-flexfiles-v2-linux-md-raid:
+    title: Linux md RAID Encoding
+    author:
+    - ins: T. Haynes
+      name: Thomas Haynes
+    seriesinfo:
+      Internet-Draft: draft-haynes-nfsv4-flexfiles-v2-linux-md-raid-00
+    date: '2026-12-24'
+    target: https://datatracker.ietf.org/doc/html/draft-haynes-nfsv4-flexfiles-v2-linux-md-raid-00
+    display: LINUX-MD
   I-D.haynes-nfsv4-flexfiles-v2-mojette:
-    title: Mojette Transform Encodings for the Flexible File Version 2 Layout
-      Type
+    title: Mojette Transform Encodings
     author:
     - ins: T. Haynes
       name: Thomas Haynes
@@ -70,26 +69,26 @@ normative:
     date: '2026-12-24'
     target: https://datatracker.ietf.org/doc/html/draft-haynes-nfsv4-flexfiles-v2-mojette-00
     display: MOJETTE
-  I-D.haynes-nfsv4-flexfiles-v2-passthrough:
-    title: PASSTHROUGH Encoding for the Flexible File Version 2 Layout Type
+  I-D.haynes-nfsv4-flexfiles-v2-rs-vandermonde:
+    title: Reed-Solomon Vandermonde Encoding
     author:
     - ins: T. Haynes
       name: Thomas Haynes
     seriesinfo:
-      Internet-Draft: draft-haynes-nfsv4-flexfiles-v2-passthrough-00
+      Internet-Draft: draft-haynes-nfsv4-flexfiles-v2-rs-vandermonde-00
     date: '2026-12-24'
-    target: https://datatracker.ietf.org/doc/html/draft-haynes-nfsv4-flexfiles-v2-passthrough-00
-    display: PASSTHROUGH
-  I-D.haynes-nfsv4-flexfiles-v2-replicated:
-    title: REPLICATED Encoding for the Flexible File Version 2 Layout Type
+    target: https://datatracker.ietf.org/doc/html/draft-haynes-nfsv4-flexfiles-v2-rs-vandermonde-00
+    display: RS
+  I-D.haynes-nfsv4-flexfiles-v2-xor-parity:
+    title: XOR Parity Encoding
     author:
     - ins: T. Haynes
       name: Thomas Haynes
     seriesinfo:
-      Internet-Draft: draft-haynes-nfsv4-flexfiles-v2-replicated-00
+      Internet-Draft: draft-haynes-nfsv4-flexfiles-v2-xor-parity-00
     date: '2026-12-24'
-    target: https://datatracker.ietf.org/doc/html/draft-haynes-nfsv4-flexfiles-v2-replicated-00
-    display: REPLICATED
+    target: https://datatracker.ietf.org/doc/html/draft-haynes-nfsv4-flexfiles-v2-xor-parity-00
+    display: XOR
   I-D.haynes-nfsv4-trusted-stateids:
     title: pNFS Trusted Stateid Control Protocol
     author:
@@ -685,13 +684,7 @@ high overall writer count.  Contention that does occur is
 resolved via the deterministic tiebreaker rule defined in
 {{sec-chunk_guard4}}, so racing writers get a stable winner
 across the mirror set without additional round trips.
-Deployments that use an XOR-based erasure encoding and
-expect frequent small edits from this workload class MAY
-additionally use the delta-write protocol defined in
-{{I-D.haynes-nfsv4-flexfiles-v2-delta-writes}}, which lets
-the client forward per-projection XOR deltas directly to
-each data server, avoiding client-side read-modify-write of
-the full stripe on the small-edit path.
+
 
 In both modes, clients MUST NOT overwrite payloads which already
 contain non-atomicity.  This directly follows from {{sec-reading-chunks}}
@@ -2558,7 +2551,7 @@ geometry knowledge only.
 ### PASSTHROUGH Data Files (FFV2_ENCODING_PASSTHROUGH) {#sec-passthrough-data-ops}
 
 For a mirror whose ffv2m_encoding_type_data is
-FFV2_ENCODING_PASSTHROUGH (see {{Section 3 of I-D.haynes-nfsv4-flexfiles-v2-passthrough}}),
+FFV2_ENCODING_PASSTHROUGH (see {{Section 19.2 of I-D.haynes-nfsv4-flexfiles-v2}}),
 data transfer and write stability use READ, WRITE, and COMMIT.
 For NFSv3, these operations are defined in {{RFC1813}} and carry
 no stateid. For NFSv4, their definitions are in {{RFC8881}}. The
@@ -2594,7 +2587,7 @@ The client MUST NOT send:
 For a mirror whose ffv2m_encoding_type_data is any of the chunked
 encoding types named by the layout -- i.e., every
 FFV2_ENCODING_* value except FFV2_ENCODING_PASSTHROUGH (see
-{{Section 3 of I-D.haynes-nfsv4-flexfiles-v2-passthrough}}) -- client operations use the
+{{Section 19.2 of I-D.haynes-nfsv4-flexfiles-v2}}) -- client operations use the
 CHUNK operations rather than READ / WRITE / COMMIT.  This
 includes FFV2_ENCODING_REPLICATED, whose per-shard payload is
 the input bytes verbatim but is dispatched via the CHUNK
@@ -2683,7 +2676,7 @@ that has identified the file as a chunked data file (see
    on.  A data server that has identified the file as a
    chunked data file MUST reject NFSv4 READ / WRITE / COMMIT
    with NFS4ERR_NOTSUPP.  PASSTHROUGH data files
-   ({{Section 3 of I-D.haynes-nfsv4-flexfiles-v2-passthrough}}) are non-chunked and continue
+   ({{Section 19.2 of I-D.haynes-nfsv4-flexfiles-v2}}) are non-chunked and continue
    to use NFSv4 READ / WRITE / COMMIT normally; their
    fattr4_chunked_data_file is FALSE
    ({{sec-fattr4_chunked_data_file}}).
@@ -2787,7 +2780,7 @@ MAY:
 
 The (PASSTHROUGH) and (chunked) qualifiers in the client-to-data-server
 column select by the mirror's ffv2m_encoding_type_data value.
-FFV2_ENCODING_PASSTHROUGH ({{Section 3 of I-D.haynes-nfsv4-flexfiles-v2-passthrough}}) uses
+FFV2_ENCODING_PASSTHROUGH ({{Section 19.2 of I-D.haynes-nfsv4-flexfiles-v2}}) uses
 NFSv3 WRITE / READ or NFSv4 READ / WRITE directly and does not
 use the CHUNK operations.  Every other standards-track encoding
 (any FFV2_ENCODING_* value other than FFV2_ENCODING_PASSTHROUGH;
@@ -2797,7 +2790,7 @@ against the data server.  FFV2_ENCODING_REPLICATED replicates
 the payload verbatim across N shards but dispatches via the
 CHUNK operations so each shard carries the per-chunk checksum
 this version of the layout type relies on for end-to-end
-integrity ({{Section 3 of I-D.haynes-nfsv4-flexfiles-v2-replicated}}).
+integrity ({{Section 19.3 of I-D.haynes-nfsv4-flexfiles-v2}}).
 
 
 #  New NFSv4.2 Error Values
@@ -8716,6 +8709,50 @@ exists for reconstruction, the fallback itself terminates
 at NFS4ERR_PAYLOAD_LOST ({{sec-NFS4ERR_PAYLOAD_LOST}})
 via CB_CHUNK_REPAIR.
 
+# Encoding Chunk Mappings {#sec-encoding-chunk-bindings}
+
+For FFV2_ENCODING_RS_VANDERMONDE, chunk_size is exactly the
+shard size for all mirrors. The shard serialization is defined in
+{{I-D.haynes-nfsv4-flexfiles-v2-rs-vandermonde}}.
+
+For FFV2_ENCODING_XOR_PARITY, chunk_size equals shard_len
+for every mirror in the layout. The shard serialization is
+defined in {{I-D.haynes-nfsv4-flexfiles-v2-xor-parity}}.
+
+For FFV2_ENCODING_LINUX_MD_RAID, chunk_size equals shard_len
+for every mirror in the layout. The shard serialization is
+defined in {{I-D.haynes-nfsv4-flexfiles-v2-linux-md-raid}}.
+
+## Mojette Projection Chunk Mapping {#sec-mojette-chunk-binding}
+
+Chunk sizing for variable-length projections:
+
+: When a projection shard is written via `CHUNK_WRITE` /
+  `CHUNK_FINALIZE` / `CHUNK_COMMIT`, the shard is divided into
+  chunks by the following mapping.  Let `shard_bytes = B * W`
+  be the projection shard's total byte size (where B is the
+  number of bins per the B formula above
+  ({{Section 3.9 of I-D.haynes-nfsv4-flexfiles-v2-mojette}} uses it) applied to the shard's
+  direction (p, q) and the grid dimensions (P, Q)):
+
+  - `num_chunks = ceil(shard_bytes / chunk_size)`
+  - Chunk `j` (for j = 0..num_chunks-1) covers the shard byte
+    range `[j * chunk_size, min((j+1) * chunk_size,
+    shard_bytes))`.
+  - The final chunk (chunk `num_chunks - 1`) MAY be shorter
+    than `chunk_size` if `shard_bytes` is not a multiple of
+    `chunk_size`; all other chunks are exactly `chunk_size`
+    bytes.
+
+The `chunk_size` value is a per-mirror parameter and does not
+vary across the parity projections of a single file, even
+though the shard sizes vary.  For a file with parity
+projections of sizes `S_i = B_i * W`, the number of chunks per
+shard is `ceil(S_i / chunk_size)` per shard; a reader that
+requests chunk offset `>= S_i` on shard i receives
+`NFS4ERR_PAYLOAD_LOST` (per {{sec-NFS4ERR_PAYLOAD_LOST}}) with a
+short read reporting the shard's true byte length.
+
 # Security Considerations
 
 The access-control and transport-security requirements in
@@ -8770,7 +8807,7 @@ CHECKSUM_ALG_NONE:
 Deployments requiring protection against active attackers
 SHOULD select one of the cryptographic algorithms, OR use
 CHECKSUM_ALG_NONE in conjunction with RPC-over-TLS
-({{Section 19.1 of I-D.haynes-nfsv4-flexfiles-v2}}) or RPCSEC_GSS, whichever fits the deployment's
+({{Section 20.1 of I-D.haynes-nfsv4-flexfiles-v2}}) or RPCSEC_GSS, whichever fits the deployment's
 existing security architecture.
 
 An authenticated client is in the "active attacker" role with
