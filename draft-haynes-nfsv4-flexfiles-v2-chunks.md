@@ -99,6 +99,7 @@ normative:
     date: '2026-12-24'
     target: https://datatracker.ietf.org/doc/html/draft-haynes-nfsv4-trusted-stateids-00
   RFC1813: null
+  RFC4506: null
   RFC7861: null
   RFC7862: null
   RFC7863: null
@@ -333,17 +334,11 @@ Payload identifier:
    field; only the wire prefix differs across ops.
 
 Checksum:
-:  a 32-bit CRC computed over the header and the chunk.
-   Because the checksum field is itself part of the header,
-   the computation treats the bytes of that field as zero so
-   that the result is independent of the field's wire value;
-   the writer then stores the computed CRC into the checksum
-   field for transmission.  To validate on the read path, the
-   receiver saves the received checksum, treats those bytes
-   as zero, recomputes the CRC over the header and chunk, and
-   compares against the saved value.  By combining the two
-   parts of the payload in the CRC, integrity is ensured for
-   both parts.
+:  a checksum4 over the canonical header and payload representation
+   defined in {{sec-checksum4}}. The request, stored generation, and
+   read response use their respective representations. A request
+   checksum is verified before the data server assigns the stored
+   generation's guard and computes its stored checksum.
 
 While the data block might have a length of 4kB, that does not
 necessarily mean that the length of the chunk is 4kB.  That length
@@ -432,7 +427,10 @@ chunks from the remaining integral chunks in the payload.
 
 Each data block of the file resident in the client's cache of the
 file will be encoded into N different payloads to be sent to the
-data servers as shown in {{fig-encoding-data-block}}.  As CHUNK_WRITE
+data servers as shown in {{fig-encoding-data-block}}. The headers
+in that figure are schematic stored-generation metadata after data
+server acceptance. The request checksum uses the request representation
+in {{sec-checksum4}}. As CHUNK_WRITE
 (see {{sec-CHUNK_WRITE}}) can encode multiple write_chunk4 into a
 single transaction, a more accurate description of a CHUNK_WRITE
 is in {{fig-example-chunk-write-args}}.
@@ -502,59 +500,56 @@ the CHUNK_WRITEargs.
 
 ### Worked Example: Calculating the CRC32
 
-The examples in this section and in
-{{sec-checking-crc32}} illustrate checksum computation
-and verification using CHECKSUM_ALG_CRC32 as the worked
-algorithm.  The other registered checksum algorithms (see
-{{sec-checksum4}}) follow the same pattern -- the algorithm
-names a function over the header and chunk bytes, the writer
-fills cs_value with the computed output, and the reader
-recomputes and compares.  Only the algorithm and the
-cs_value length differ.
-
-~~~
-  +--------------------+
-  | HEADER             |
-  +--------------------+
-  | guard:             |
-  |   gen_id   : 7     |
-  |   client_id: 6     |
-  | payload_id : 0     |
-  | crc32   : 0        |
-  +--------------------+
-  | CHUNK              |
-  +--------------------+
-  | data:  ....        |
-  +--------------------+
-        Data Server 1
-~~~
-{: #fig-calc-before title="CRC32 Before Calculation" }
-
-Assuming the header and payload as in {{fig-calc-before}}, the crc32
-needs to be calculated in order to fill in the cwa_checksums entry field.  In
-this case, the crc32 is calculated over the 4 fields as shown in
-the header and the cw_chunk.  In this example, it is calculated to
-be 0x21de8.  The resulting CHUNK_WRITE is shown in {{fig-calc-crc-after}}.
+The examples in this section and in {{sec-checking-crc32}} use
+CHECKSUM_ALG_CRC32. Other registered algorithms use the same
+canonical input rules in {{sec-checksum4}}, with their registered
+output lengths. Payload bytes are elided and checksum values are
+illustrative, not test vectors.
 
 ~~~ art
-  +------------------------------------+
-  | CHUNK_WRITEargs                    |
-  +------------------------------------+
-  | cwa_stateid: 0                     |
-  | cwa_offset: 1                      |
-  | cwa_stable: FILE_SYNC4             |
-  | cwa_cohort_id: 0x000000000000002b  |
-  | cwa_client_id: 6                   |
-  | cwa_co_ids:                        |
-  |         [0]:  1                    |
-  | cwa_payload_id: 0                  |
-  | cwa_chunk_size  :  1048            |
-  | cwa_checksums:                     |
-  |         [0]:  0x21de8              |
-  | cwa_chunks  :  ......              |
-  +------------------------------------+
+  +--------------------------------------+
+  | CANONICAL REQUEST HEADER             |
+  +--------------------------------------+
+  | cwg_check: TRUE                      |
+  | expected guard:                      |
+  |   cg_gen_id: 7                       |
+  |   cg_client_id: 6                    |
+  | owner: (0x2b, 6, 1)                  |
+  | payload_id: 0                        |
+  | effective_len: 1048                   |
+  | cs_algorithm: CHECKSUM_ALG_CRC32       |
+  | cs_value length: 4                   |
+  | cs_value bytes: 0x00000000            |
+  +--------------------------------------+
+  | RAW PAYLOAD: ....                    |
+  +--------------------------------------+
 ~~~
-{: #fig-calc-crc-after title="CRC32 After Calculation" }
+{: #fig-calc-before title="Request Checksum Before Calculation" }
+
+The client constructs the request input in {{fig-calc-before}}
+using the expected prior guard. It places the computed checksum
+in `cwa_checksums[0]`. It does not predict the new stored guard.
+The abbreviated CHUNK_WRITE in {{fig-calc-crc-after}} carries that
+request checksum. The data server checks it and then computes its
+stored checksum after assigning the new guard.
+
+~~~ art
+  +--------------------------------------+
+  | CHUNK_WRITEargs                      |
+  +--------------------------------------+
+  | cwa_offset: 1                        |
+  | cwa_cohort_id: 0x2b                   |
+  | cwa_client_id: 6                      |
+  | cwa_co_ids[0]: 1                     |
+  | cwa_payload_id: 0                     |
+  | cwa_guard.cwg_check: TRUE             |
+  | cwa_guard.cwg_guard: (7, 6)           |
+  | cwa_chunk_size: 1048                  |
+  | cwa_checksums[0]: CRC32, 0x00021de8   |
+  | cwa_chunks: ....                     |
+  +--------------------------------------+
+~~~
+{: #fig-calc-crc-after title="CHUNK_WRITE Request Checksum" }
 
 ## Decoding a Data Block
 
@@ -602,7 +597,10 @@ erasure encoding type.
   +------------------------------------+
   | crr_eof: false                     |
   | crr_chunks[0]:                     |
-  |        cr_checksum: 0x21de8        |
+  |        cr_checksum: 0x3faddace     |
+  |        cr_effective_len: 1048       |
+  |        cr_guard: (8, 6)            |
+  |        cr_payload_id: 0             |
   |        cr_owner:                   |
   |            co_cohort_id: 0x2b      |
   |            co_client_id: 6         |
@@ -612,35 +610,28 @@ erasure encoding type.
 ~~~
 {: #fig-example-chunk-read-crc title="CRC32 on the Wire" }
 
-Assuming the CHUNK_READ results as in {{fig-example-chunk-read-crc}},
-the crc32 needs to be checked in order to detect accidental
-corruption.  Conceptually, a header and payload can be built as
-shown in {{fig-example-crc-checked}}.  The crc32 is calculated
-over the 4 fields as shown in the header and the cr_chunk.  In
-this example, it is calculated to be 0x21de8; because the
-calculated value matches the received cr_checksum, no
-accidental corruption was detected on this payload.  (Content
-authentication -- protection against adversarial modification --
-requires a keyed MAC or signature; see
-{{sec-security-checksum-scope}}.)
+The client checks cr_checksum in {{fig-example-chunk-read-crc}}
+using the response fields and payload, in the canonical order in
+{{sec-checksum4}}. The data server has already checked the persisted
+stored-generation checksum. The request and response checksum values
+are independent because their headers differ.
 
+~~~ art
+  +--------------------------------------+
+  | CANONICAL RESPONSE HEADER            |
+  +--------------------------------------+
+  | cr_guard: (8, 6)                     |
+  | cr_owner: (0x2b, 6, 1)               |
+  | cr_payload_id: 0                     |
+  | cr_effective_len: 1048                |
+  | cs_algorithm: CHECKSUM_ALG_CRC32       |
+  | cs_value length: 4                   |
+  | cs_value bytes: 0x00000000            |
+  +--------------------------------------+
+  | RAW PAYLOAD: ....                    |
+  +--------------------------------------+
 ~~~
-  +--------------------+
-  | HEADER             |
-  +--------------------+
-  | guard:             |
-  |   gen_id   : 7     |
-  |   client_id: 6     |
-  | payload_id  : 0    |
-  | crc32    : 0       |
-  +--------------------+
-  | CHUNK              |
-  +--------------------+
-  | data:  ....        |
-  +--------------------+
-       Data Server 1
-~~~
-{: #fig-example-crc-checked title="CRC32 Being Checked" }
+{: #fig-example-crc-checked title="Read Response Checksum Input" }
 
 ## Write Modes
 
@@ -4152,25 +4143,88 @@ cs_value:
    with NFS4ERR_INVAL.
 
 Coverage:
-:  Every registered algorithm covers the same input
-   bytes: the chunk's header immediately followed by the
-   chunk payload, in wire-transmission order, with the
-   bytes of the header's own checksum field (`cs_value`)
-   treated as zero for the duration of the computation.
-   After computing, the writer stores the resulting bytes
-   into `cs_value` for transmission and at-rest storage;
-   the reader saves the received `cs_value`, treats those
-   bytes as zero, recomputes over the same input, and
-   compares against the saved value.  Including the header
-   in coverage protects the per-chunk metadata
-   (`payload_id`, guard, owner, length fields) as well as
-   the payload; treating the checksum field as zero makes
-   the computation independent of the field's wire value
-   so the same input produces the same output on both
-   ends.  This coverage rule applies uniformly to every
-   registered `cs_algorithm`; individual registry entries
-   name the function and any function-specific parameters,
-   but do not restate the covered-bytes rule.
+:  Each algorithm other than CHECKSUM_ALG_NONE covers a canonical
+   header immediately followed by the raw chunk payload. The header
+   representation depends on whether the checksum belongs to a write
+   request, a stored generation, or a read response. The rules below
+   apply to every registered algorithm.
+
+A canonical header concatenates the XDR encodings {{RFC4506}} of
+its listed fields in the listed order. It includes each header
+field's XDR length words and alignment padding. Within checksum4,
+cs_algorithm and the cs_value length retain their actual values;
+only the cs_value data bytes are replaced by zeros. Its length is
+the registered length for that algorithm.
+
+The payload contributes exactly effective_len raw bytes after the
+header. Its XDR opaque length word and alignment padding are not
+included. No other operation fields or array framing are included.
+These canonical representations define checksum input; they do not
+prescribe an implementation's on-disk byte layout.
+
+For each chunk at position i in CHUNK_WRITE, the client computes
+the request checksum using these header fields, in order:
+
+1. write_chunk_guard4: cwa_guard, including cwg_check and, only when
+   TRUE, the expected prior cwg_guard. This is the request condition,
+   not the guard that the data server will assign to the new chunk.
+2. chunk_owner4: the full owner triple constructed from
+   cwa_cohort_id, cwa_client_id, and `cwa_co_ids[i]`.
+3. uint32_t: cwa_payload_id.
+4. uint32_t: effective_len, the actual number of payload bytes in
+   this chunk, including a possibly short final chunk.
+5. checksum4: this chunk's `cwa_checksums[i]`, with cs_value zeroed
+   as described above.
+
+For CHUNK_WRITE_REPAIR, the request header uses cwg_check = FALSE
+with no cwg_guard, followed by the corresponding cwra_ owner,
+payload identifier, effective length, and checksum fields. The
+request representation is therefore defined even when the writer
+has not observed the current guard.
+
+For a stored generation, the header fields are, in order:
+
+1. chunk_guard4: the guard assigned when that generation was
+   accepted by the data server.
+2. chunk_owner4: that generation's full owner triple.
+3. uint32_t: that generation's payload identifier.
+4. uint32_t: effective_len, the actual stored payload byte count.
+5. checksum4: that generation's checksum with cs_value zeroed.
+
+The data server MUST validate a supplied request checksum before
+accepting the chunk. It then assigns the generation's guard and
+computes a separate stored checksum over the stored representation.
+The stored checksum MUST cover the generation's accepted guard,
+owner, payload identifier, length, and payload as one consistent
+snapshot. A change to any covered stored field requires an atomic
+update of its checksum. Later changes to current CAS state or lock
+state alone do not alter a retained generation's covered fields.
+
+On CHUNK_READ, the data server MUST validate a stored generation
+against its persisted checksum before using it to construct a
+successful data response. A failed persisted check follows
+{{sec-NFS4ERR_PAYLOAD_NOT_ATOMIC}}; computing a new response checksum
+cannot substitute for that validation.
+
+The response uses the stored-header serialization above with the
+fields actually returned: cr_guard, cr_owner, cr_payload_id,
+cr_effective_len, and cr_checksum with cs_value zeroed, followed by
+cr_chunk. The data server computes cr_checksum over that response
+representation. The client verifies the same representation before
+using the returned data. The current CAS state in cr_guard can differ
+from the stored guard of the COMMITTED generation whose bytes are
+returned; the response checksum covers the transmitted cr_guard.
+
+An EMPTY chunk has no persisted generation to validate. Its
+synthetic NFS4ERR_NOENT response is checksummed directly using the
+response representation and the zero-filled payload specified in
+{{sec-CHUNK_READ}}. Checksum and data-header fields in other
+per-chunk error entries do not identify verified data and MUST be
+ignored by the client.
+
+CHECKSUM_ALG_NONE carries an empty cs_value and performs no
+protocol-level checksum computation or validation. The generation
+and response metadata rules still apply.
 
 The checksum algorithm for a given file is selected by
 the metadata server at LAYOUTGET time and carried in
@@ -4995,12 +5049,11 @@ cfr_status:
    top-level status returns a non-OK code only when the
    request could not be evaluated at all.
 
-CHUNK_FINALIZE serves as the CRC validation checkpoint for
-the chunk lifecycle.  The data server SHOULD have validated
-each chunk's checksum against the value supplied in cwa_checksums
-at CHUNK_WRITE time; the FINALIZE transition persists the
-chunk metadata (CRC, owner, state) to stable storage so it
-survives a data server restart.  An implementation MAY
+CHUNK_FINALIZE persists the stored-generation checksum and
+associated metadata (guard, owner, payload identifier, length,
+and state) so they survive a data server restart. The request
+checksum was checked at CHUNK_WRITE under {{sec-checksum4}};
+FINALIZE does not compare the stored checksum with cwa_checksums.  An implementation MAY
 defer some metadata persistence to CHUNK_COMMIT instead of
 CHUNK_FINALIZE; in that case the FINALIZED state is
 recovered by replay of the data server's local journal on
@@ -5853,11 +5906,10 @@ starting from cra_offset.  Within each read_chunk4
 
 cr_checksum:
 :  the checksum4 ({{sec-checksum4}}) the data server
-   recomputed over the chunk header and cr_chunk (with the
-   checksum field's bytes treated as zero, per the uniform
-   coverage rule in {{sec-checksum4}}) at CHUNK_READ time,
-   from the persisted value it recorded at CHUNK_FINALIZE
-   or CHUNK_COMMIT time.  The cs_algorithm field matches
+   computed over the response representation defined in
+   {{sec-checksum4}}. The data server first validates the stored
+   generation against its persisted checksum, then computes this
+   response checksum from the transmitted fields and cr_chunk.  The cs_algorithm field matches
    the layout's ffv2m_checksum_algorithm
    ({{Section 6.9 of I-D.haynes-nfsv4-flexfiles-v2}}); the cs_value carries the
    computed bytes at the length registered for that
@@ -5933,8 +5985,9 @@ cr_status:
    repair on another data server.
 
 cr_chunk:
-:  the chunk payload bytes.  Empty for cr_status values
-   other than NFS4_OK.
+:  the chunk payload bytes. Empty for error statuses other than
+   NFS4ERR_NOENT, whose synthetic zero-filled payload is specified
+   below.
 
 A chunk that is EMPTY at the requested offset is returned
 as a synthetic zero-filled chunk: cr_status is
@@ -5942,10 +5995,11 @@ NFS4ERR_NOENT, cr_chunk is zero-filled to the layout's
 chunk_size, cr_owner is set to all-zeros (with co_client_id
 = CHUNK_GUARD_CLIENT_ID_NONE, see {{sec-chunk_guard_none}}),
 cr_guard is set to the all-zeros pair (cg_gen_id = 0 and
-cg_client_id = CHUNK_GUARD_CLIENT_ID_NONE), and
-cr_checksum is the checksum of the synthetic zero-filled
-payload.  This lets a client reconstruct holes without a
-special-casing path.
+cg_client_id = CHUNK_GUARD_CLIENT_ID_NONE), cr_payload_id is zero,
+and cr_effective_len is the byte count of the synthetic payload.
+The data server computes cr_checksum over this response header
+and the synthetic zero-filled payload under {{sec-checksum4}}.
+There is no persisted generation checksum to validate for this hole.
 
 The data server MAY signal end-of-file by setting crr_eof
 to TRUE.  If the CHUNK_READ ended at the last chunk that
@@ -5982,7 +6036,7 @@ valid data for chunks 2 and 4, a synthetic zero-filled
 hole at chunk 3, and no data for chunk 5 (the data server's
 last chunk is chunk 4, so crr_eof is TRUE).  The data
 server calculates a valid cr_checksum for chunk 3 based on the
-synthetic zero-filled payload.
+response header and synthetic zero-filled payload.
 
 ~~~
         Data Server 2
@@ -6016,7 +6070,7 @@ synthetic zero-filled payload.
   |         co_cohort_id: 0x0      |
   |         co_client_id: 0        |
   |         co_id: 0               |
-  |     cr_payload_id: 1           |
+  |     cr_payload_id: 0           |
   |     cr_chunk: 0000...00000     |
   | crr_chunks[2]:                 |
   |     cr_checksum: 0x7778abcd    |
@@ -6916,15 +6970,17 @@ entry per chunk in the payload.  Each entry's cs_algorithm
 MUST match ffv2m_checksum_algorithm of the mirror named in
 the layout (see {{Section 6.9 of I-D.haynes-nfsv4-flexfiles-v2}}); a mismatch is rejected
 with NFS4ERR_INVAL.  The data server validates each chunk's
-checksum at CHUNK_WRITE time and rejects mismatched chunks
-with NFS4ERR_IO in the corresponding cwr_block_status slot.
-An empty cwa_checksums array (cwa_checksums_len = 0)
-indicates the client did not supply per-chunk checksums; the
-data server still computes and persists per-chunk checksums
-from the payload bytes for later integrity verification but
-cannot detect transport corruption at CHUNK_WRITE time
-without the client's
-reference values.
+request checksum using the request representation in
+{{sec-checksum4}} and rejects mismatched chunks with NFS4ERR_IO
+in the corresponding cwr_block_status slot. After accepting a
+chunk, it assigns the stored guard and computes the stored checksum
+using the stored representation. It does not persist the supplied
+request checksum as the stored checksum.
+An empty cwa_checksums array (cwa_checksums_len = 0) indicates that
+the client supplied no request checksums. The data server still
+computes and persists stored checksums for later verification, but
+has no client reference value to check transport corruption on this
+write. CHECKSUM_ALG_NONE follows the exception in {{sec-checksum4}}.
 
 cwa_flags carries CHUNK_WRITE_FLAGS_ACTIVATE_IF_EMPTY (see
 "Stability and Activation" below).
@@ -9129,9 +9185,8 @@ agree on to interoperate: generator polynomial
 XOR value `0xFFFFFFFF`; input reflected; output reflected.
 The 4-byte `cs_value` carries the CRC as a big-endian
 integer.  Covered bytes follow the uniform coverage rule
-in {{sec-checksum4}} (chunk header + chunk payload with
-the checksum field's bytes treated as zero, in
-wire-transmission order).  Deployments SHOULD prefer
+in {{sec-checksum4}}, using the canonical representation for the
+request, stored generation, or read response.  Deployments SHOULD prefer
 CHECKSUM_ALG_CRC32C for new files since CRC32C is
 hardware-accelerated on every modern CPU.
 
@@ -9150,8 +9205,7 @@ variant as documented in the OpenZFS on-disk format
 specification {{OPENZFS-FLETCHER4}}.  Covered bytes
 follow the uniform coverage rule in {{sec-checksum4}};
 this algorithm additionally requires the covered input
-(header + chunk with the checksum field's bytes treated
-as zero) to be a multiple of 4 bytes, since the input is
+(the applicable canonical header followed by the raw payload) to be a multiple of 4 bytes, since the input is
 processed as a sequence of little-endian 32-bit words.
 Implementations that need to checksum a chunk whose
 covered input is not a multiple of 4 bytes pad with zero
