@@ -8748,10 +8748,11 @@ The `chunk_size` value is a per-mirror parameter and does not
 vary across the parity projections of a single file, even
 though the shard sizes vary.  For a file with parity
 projections of sizes `S_i = B_i * W`, the number of chunks per
-shard is `ceil(S_i / chunk_size)` per shard; a reader that
-requests chunk offset `>= S_i` on shard i receives
-`NFS4ERR_PAYLOAD_LOST` (per {{sec-NFS4ERR_PAYLOAD_LOST}}) with a
-short read reporting the shard's true byte length.
+shard is `ceil(S_i / chunk_size)` per shard. CHUNK_READ offsets are
+chunk indices and follow the operation's ordinary short-read and EOF
+rules in {{sec-CHUNK_READ}}. An expected projection's missing bytes
+are handled by the existing reconstruction and repair rules; reading
+past a projection's end alone does not establish payload loss.
 
 # Security Considerations
 
