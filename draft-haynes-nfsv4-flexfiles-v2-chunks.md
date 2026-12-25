@@ -3172,8 +3172,8 @@ are defined in {{Section 15 of RFC8881}} and {{Section 11 of RFC7862}}.
  | CHUNK_REPAIRED     | NFS4_OK, NFS4ERR_ACCESS, NFS4ERR_BADXDR, NFS4ERR_BAD_STATEID, NFS4ERR_INVAL, NFS4ERR_NOTSUPP, NFS4ERR_SERVERFAULT, NFS4ERR_TRUST_REQUIRED |
  | CHUNK_ROLLBACK     | NFS4_OK, NFS4ERR_ACCESS, NFS4ERR_BADXDR, NFS4ERR_BAD_STATEID, NFS4ERR_INVAL, NFS4ERR_NOTSUPP, NFS4ERR_NO_PREDECESSOR, NFS4ERR_REP_TOO_BIG, NFS4ERR_SERVERFAULT, NFS4ERR_TRUST_REQUIRED |
  | CHUNK_UNLOCK       | NFS4_OK, NFS4ERR_ACCESS, NFS4ERR_BADXDR, NFS4ERR_BAD_STATEID, NFS4ERR_INVAL, NFS4ERR_NOTSUPP, NFS4ERR_SERVERFAULT, NFS4ERR_TRUST_REQUIRED |
- | CHUNK_WRITE        | NFS4_OK, NFS4ERR_ACCESS, NFS4ERR_BADXDR, NFS4ERR_BAD_STATEID, NFS4ERR_CHUNK_GUARDED, NFS4ERR_CHUNK_LOCKED, NFS4ERR_DELAY, NFS4ERR_FHEXPIRED, NFS4ERR_IO, NFS4ERR_NOSPC, NFS4ERR_NOTSUPP, NFS4ERR_REP_TOO_BIG, NFS4ERR_SERVERFAULT, NFS4ERR_STALE, NFS4ERR_TRUST_REQUIRED |
- | CHUNK_WRITE_REPAIR | NFS4_OK, NFS4ERR_ACCESS, NFS4ERR_BADXDR, NFS4ERR_BAD_STATEID, NFS4ERR_DELAY, NFS4ERR_FHEXPIRED, NFS4ERR_IO, NFS4ERR_NOSPC, NFS4ERR_NOTSUPP, NFS4ERR_REP_TOO_BIG, NFS4ERR_SERVERFAULT, NFS4ERR_STALE, NFS4ERR_TRUST_REQUIRED |
+ | CHUNK_WRITE        | NFS4_OK, NFS4ERR_ACCESS, NFS4ERR_BADXDR, NFS4ERR_BAD_STATEID, NFS4ERR_CHUNK_GUARDED, NFS4ERR_CHUNK_LOCKED, NFS4ERR_DELAY, NFS4ERR_FHEXPIRED, NFS4ERR_INVAL, NFS4ERR_IO, NFS4ERR_NOSPC, NFS4ERR_NOTSUPP, NFS4ERR_REP_TOO_BIG, NFS4ERR_SERVERFAULT, NFS4ERR_STALE, NFS4ERR_TRUST_REQUIRED |
+ | CHUNK_WRITE_REPAIR | NFS4_OK, NFS4ERR_ACCESS, NFS4ERR_BADXDR, NFS4ERR_BAD_STATEID, NFS4ERR_DELAY, NFS4ERR_FHEXPIRED, NFS4ERR_INVAL, NFS4ERR_IO, NFS4ERR_NOSPC, NFS4ERR_NOTSUPP, NFS4ERR_REP_TOO_BIG, NFS4ERR_SERVERFAULT, NFS4ERR_STALE, NFS4ERR_TRUST_REQUIRED |
  | CHUNK_ESCROW_INSTALL   | NFS4_OK, NFS4ERR_ACCESS, NFS4ERR_BADXDR, NFS4ERR_CHUNK_LOCKED, NFS4ERR_INVAL, NFS4ERR_NOTSUPP, NFS4ERR_PERM, NFS4ERR_SERVERFAULT, NFS4ERR_STALE_MDS_EPOCH |
  | CHUNK_ESCROW_RELEASE   | NFS4_OK, NFS4ERR_ACCESS, NFS4ERR_BADXDR, NFS4ERR_INVAL, NFS4ERR_NOTSUPP, NFS4ERR_PERM, NFS4ERR_SERVERFAULT, NFS4ERR_STALE_ESCROW, NFS4ERR_STALE_MDS_EPOCH |
  | CHUNK_ESCROW_ENUMERATE | NFS4_OK, NFS4ERR_ACCESS, NFS4ERR_BADXDR, NFS4ERR_INVAL, NFS4ERR_NOTSUPP, NFS4ERR_PERM, NFS4ERR_SERVERFAULT, NFS4ERR_STALE_MDS_EPOCH |
@@ -4432,6 +4432,24 @@ the applicable per-chunk argument and result arrays. Argument-array
 cardinality follows each operation's definition, including its
 permitted empty checksum array.
 
+The nominal chunk payload size in cwa_chunk_size or cwra_chunk_size
+MUST be at least one byte and MUST NOT exceed CHUNK_MAX_PAYLOAD_BYTES.
+The metadata server MUST choose new chunk-file geometries within this
+range. The bound applies to the nominal payload size used for chunk
+indexing, even when the request carries only a shorter final chunk.
+It does not constrain an implementation's physical record size,
+metadata overhead, or on-disk layout.
+
+A data server MUST reject an out-of-range nominal chunk size with
+NFS4ERR_INVAL before chunk-count arithmetic, allocation, or mutation.
+Such rejection MUST leave any existing file's bytes, nominal chunk
+size, and chunk-coordinate mapping unchanged. Retaining a file with
+an older, larger nominal chunk size does not permit that size in a
+new CHUNK_WRITE or CHUNK_WRITE_REPAIR request. An implementation
+MUST NOT silently resize or reinterpret an existing file to satisfy
+this bound; a change of its chunk geometry requires an explicit
+migration.
+
 For operations whose NFS4_OK result contains one outcome per requested
 chunk, every co-indexed result array MUST contain one entry for every
 requested chunk. This includes entries whose per-chunk status reports
@@ -4456,7 +4474,8 @@ any of these maxima with NFS4ERR_INVAL before performing any
 mutation.  A data server MUST also verify, before performing
 any mutation, that the response it will construct fits within
 the session's negotiated `ca_maxresponsesize` ({{Section 18.36 of
-RFC8881}}); if the mandatory response arrays (per-chunk status,
+RFC8881}}) and that its aggregate chunk payload does not exceed
+CHUNK_MAX_PAYLOAD_BYTES; if the mandatory response arrays (per-chunk status,
 per-chunk owner, per-chunk checksum, and payload where applicable)
 would exceed `ca_maxresponsesize`, the data server MUST reject with
 NFS4ERR_REP_TOO_BIG and MUST NOT partially process the request.
@@ -4464,8 +4483,12 @@ The size calculation includes the whole COMPOUND reply and its RPC
 and COMPOUND overhead, as specified in {{Section 2.10.6.4 of RFC8881}}.
 Read operations can instead return a permitted short prefix when
 that prefix fits. If even one otherwise valid entry cannot fit,
-they return NFS4ERR_REP_TOO_BIG. The client splits a batch when
-multiple entries exceed the available response budget.
+they return NFS4ERR_REP_TOO_BIG. In this document, that status also
+reports a first outstanding chunk that cannot be represented within
+the protocol's CHUNK_MAX_PAYLOAD_BYTES ceiling, even when the session
+could accept a larger response. Increasing the session budget does
+not remove this protocol ceiling. The client splits a batch when
+multiple entries exceed either response bound.
 
 Short processing (a data server returning fewer chunks than
 requested at its discretion) is NOT permitted for the
@@ -4477,7 +4500,8 @@ already defined for the two capacity-limit paths above --
 NFS4ERR_INVAL when the request array length exceeds a
 CHUNK_MAX_* bound, NFS4ERR_REP_TOO_BIG when the response would
 exceed the session-negotiated ca_maxresponsesize
-({{Section 18.36 of RFC8881}}), or NFS4ERR_DELAY when the data
+({{Section 18.36 of RFC8881}}) or protocol reply-payload ceiling,
+or NFS4ERR_DELAY when the data
 server is out of transient resources to process the requested
 batch -- and the entire request is a no-op with respect to
 mutation.
@@ -5942,14 +5966,22 @@ limits. It MUST NOT enter an unbounded busy loop. Continuation uses
 normal session sequencing for a new request, not replay of the
 completed request.
 
-For a positive cra_count before EOF, a response-size limit can be
-satisfied by returning a shorter prefix that fits within the available
-session response budget, including RPC and COMPOUND overhead. If even
-one otherwise valid entry cannot fit, the data server MUST return
+For a positive cra_count before EOF, the server can satisfy a
+response-size limit by returning a shorter contiguous prefix. Both
+the aggregate cr_chunk bytes and the entire reply must fit the
+protocol payload ceiling and available session budget, respectively.
+Session accounting includes RPC and COMPOUND overhead. If the first
+outstanding otherwise valid entry cannot fit even in a reply
+containing only that entry, the data server MUST return
 NFS4ERR_REP_TOO_BIG as the top-level operation status, with the void
-error arm. It MUST NOT substitute zero-length non-EOF success for this
-capacity error. Reducing cra_count cannot solve a single-entry limit;
-the client needs a COMPOUND or session with more response budget.
+error arm. It MUST NOT substitute zero-length non-EOF success for
+this capacity error.
+
+Reducing cra_count cannot solve a single-entry limit. A session
+limit requires a COMPOUND or session with more response budget; an
+entry exceeding CHUNK_MAX_PAYLOAD_BYTES requires a different chunk
+geometry. A retained older file can still supply entries that fit
+both bounds without changing its stored geometry.
 
 The CHUNK_READ result is comprised of an array of
 read_chunk4, each describing the metadata and payload of
@@ -6053,6 +6085,16 @@ and cr_effective_len is the byte count of the synthetic payload.
 The data server computes cr_checksum over this response header
 and the synthetic zero-filled payload under {{sec-checksum4}}.
 There is no persisted generation checksum to validate for this hole.
+
+A retained older file can have a nominal chunk size above
+CHUNK_MAX_PAYLOAD_BYTES. Its synthetic hole still represents the
+entire nominal chunk, so the server MUST NOT shorten that zero-filled
+payload, change its reported length, or report EOF to make it fit.
+The server MAY first return a fitting prefix before that position.
+When the unrepresentable hole is the first outstanding entry, it
+MUST return operation-wide NFS4ERR_REP_TOO_BIG with the void error
+arm. This response does not classify the stored data as lost or
+corrupt and MUST NOT rewrite its bytes or chunk geometry.
 
 The data server MUST set crr_eof to TRUE when the returned prefix
 reaches the end of this data server's chunk file, including an empty
@@ -6174,9 +6216,11 @@ NFS4ERR_NOTSUPP:
 :  the data server does not implement CHUNK_READ.
 
 NFS4ERR_REP_TOO_BIG:
-:  even one otherwise valid chunk result cannot fit within the
-   available session response budget. The operation returns no
-   per-chunk results; see {{sec-chunk-op-bounds}}.
+:  the first outstanding otherwise valid chunk result cannot fit
+   within the protocol reply-payload ceiling or available session
+   response budget. This includes an oversized synthetic hole in a
+   retained older file. The operation returns no per-chunk results;
+   see {{sec-chunk-op-bounds}}.
 
 NFS4ERR_PAYLOAD_NOT_ATOMIC:
 :  one or more chunks failed their
@@ -6962,7 +7006,9 @@ except the last, which MAY be shorter when the file size
 is not chunk-aligned or when the payload encodes a
 variable-size Mojette parity shard
 ({{Section 3 of I-D.haynes-nfsv4-flexfiles-v2-mojette}}).  The number of chunks in the
-payload is ceil(len(cwa_chunks) / cwa_chunk_size).
+payload is ceil(len(cwa_chunks) / cwa_chunk_size). The data server
+validates the nominal chunk size under {{sec-chunk-op-bounds}}
+before performing this arithmetic, including for an empty payload.
 
 The writer supplies the cohort identity of the payload in
 compact form: cwa_cohort_id carries the shared
@@ -7320,6 +7366,11 @@ NFS4ERR_IO:
 NFS4ERR_NOSPC:
 :  there is insufficient space at the data server.
 
+NFS4ERR_INVAL:
+:  an argument is invalid, including an out-of-range nominal chunk
+   size under {{sec-chunk-op-bounds}}. That size failure is an
+   operation-wide rejection before mutation.
+
 NFS4ERR_NOTSUPP:
 :  the data server does not implement CHUNK_WRITE.
 
@@ -7505,8 +7556,9 @@ cwra_payload_id:
    to correlate this repair across mirrors.
 
 cwra_chunk_size:
-:  the nominal chunk size of the reconstructed payload,
-   in bytes.
+:  the nominal chunk size of the reconstructed payload, in bytes.
+   It follows the range and pre-mutation validation rules in
+   {{sec-chunk-op-bounds}}, even for a short final chunk.
 
 cwra_checksums:
 :  per-chunk checksum4 ({{sec-checksum4}}) array.  Semantics
@@ -7605,6 +7657,11 @@ NFS4ERR_IO:
 
 NFS4ERR_NOSPC:
 :  there is insufficient space at the data server.
+
+NFS4ERR_INVAL:
+:  an argument is invalid, including an out-of-range nominal chunk
+   size under {{sec-chunk-op-bounds}}. That size failure is an
+   operation-wide rejection before mutation.
 
 NFS4ERR_NOTSUPP:
 :  the data server does not implement
