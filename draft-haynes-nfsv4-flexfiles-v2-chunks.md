@@ -4718,15 +4718,17 @@ whichever chunks happen to be PENDING.  The compound-level
 status is NFS4_OK in this case because per-block failures are
 reported in the per-op status array rather than as a compound-level
 error, so NFSv4 compound short-circuit ({{Section 2.10.6.4 of
-RFC8881}}) does not stop the trailing ops.  A client that wants
-atomic-or-none semantics across multiple chunks MUST examine the
-per-block status returned by each CHUNK_WRITE before issuing the
-corresponding CHUNK_FINALIZE.
+RFC8881}}) does not stop the trailing ops. In multiple-writer mode,
+before issuing CHUNK_FINALIZE for a cohort, the client MUST inspect
+every per-block
+status from every CHUNK_WRITE for that cohort across the participating
+data servers and follow the recovery rules in {{sec-chunk_guard4}}.
 
-For multi-chunk pipelines in multiple-writer mode, the
-recommended pattern is to stagger the three steps across
-compounds so each trailing operation acts only on chunks whose
-preceding operation's status the client has already inspected:
+For pipelines in multiple-writer mode, the recommended pattern
+staggers the three steps across compounds. Each label below (a, b,
+c, and d) names an independent cohort. Before advancing one cohort,
+the client has inspected the preceding operation's results for every
+member of that cohort across the participating data servers:
 
 ~~~
 Compound A:  SEQUENCE PUTFH CHUNK_WRITE(a)
@@ -4739,21 +4741,21 @@ Compound D:  SEQUENCE PUTFH CHUNK_WRITE(d) CHUNK_FINALIZE(c)
 ~~~
 {: #fig-staggered-chunk-pipeline title="Staggered three-stage chunk pipeline (multiple-writer mode)"}
 
-In each compound, the CHUNK_WRITE acts on the trailing chunk
-the client wants to enqueue next; the CHUNK_FINALIZE operates
-on a chunk whose CHUNK_WRITE the client has already inspected
-in a previous compound; the CHUNK_COMMIT operates on a chunk
-whose CHUNK_FINALIZE the client has already inspected.  If
-any per-block status in compound N reports a guard loss or
-other failure, the client abandons the affected chunk (via
-CHUNK_ROLLBACK in compound N + 1 or later) without ever issuing
-the trailing FINALIZE / COMMIT for it.
+In each compound, CHUNK_WRITE starts an independent cohort while
+CHUNK_FINALIZE or CHUNK_COMMIT advances an earlier cohort whose
+preceding results have been inspected. The client MUST NOT advance
+part of a cohort while another CHUNK_WRITE result for that same
+cohort remains outstanding. A guard loss requires the client to
+stop advancing the entire affected cohort and roll back its accepted
+writes across the data servers under {{sec-chunk_guard4}}. Other
+failures follow their status-specific recovery rules; a rejected
+write is not eligible for subsequent FINALIZE or COMMIT.
 
-This pattern adds two compounds of latency between a chunk's
+This pattern adds two compounds of latency between a cohort's
 write and its commit (one for the FINALIZE wait, one for the
-COMMIT wait), but provides the client with the per-step
-inspection point required for atomic-or-none multi-chunk
-writes under contention.
+COMMIT wait) and provides the required result-inspection points.
+It does not add multi-chunk atomicity beyond the guarantees in
+{{sec-system-model-consistency}}.
 
 #### Interaction with a Locked Chunk
 
@@ -7102,20 +7104,24 @@ they too are written.  If the cwa_chunks payload is empty
 (zero bytes), the CHUNK_WRITE succeeds and writes zero
 chunks (cwr_count = 0).
 
-In all situations the data server MAY choose to write
-fewer chunks than the client requested; the client must be
-prepared to handle a short write and reissue CHUNK_WRITE
-for the remaining chunks.
+For an NFS4_OK operation result, the data server MUST evaluate every
+requested chunk and return full co-indexed cwr_block_status,
+cwr_block_activated, and cwr_owners arrays. Each array has one entry
+per requested chunk, including rejected chunks. The data server MUST
+NOT omit a suffix at its discretion. Operation-wide rejections follow
+{{sec-chunk-op-bounds}} and the result union's selected error arm.
 
 The CHUNK_WRITE result includes per-chunk outcomes in
 cwr_block_status, cwr_block_activated, and cwr_owners, all
 co-indexed and one entry per chunk in the payload:
 
 cwr_count:
-:  the number of chunks the data server successfully
-   accepted.  Chunks that failed their guard check, checksum
-   check, or any other local precondition do not
-   contribute to cwr_count.
+:  the number of cwr_block_status entries equal to NFS4_OK. Guard,
+   checksum, and other per-chunk failures do not contribute to it.
+   This count does not identify a successfully written prefix. The
+   client uses the per-chunk statuses to determine which positions
+   were accepted and which require error handling. A nonempty batch
+   whose chunks all fail has cwr_count = 0 and full result arrays.
 
 cwr_committed:
 :  the stable_how4 level the data server actually applied
@@ -7137,12 +7143,12 @@ cwr_block_status:
    Semantics" below.
 
 cwr_block_activated:
-:  per-chunk activation flag.  TRUE indicates that the
-   chunk is COMMITTED on return from CHUNK_WRITE -- the
-   activation shortcut described under "Stability and
-   Activation" below.  FALSE indicates that the chunk is
-   in the PENDING state and requires a subsequent
-   CHUNK_FINALIZE and CHUNK_COMMIT to become COMMITTED.
+:  per-chunk activation flag. For an accepted chunk, TRUE indicates
+   that the activation shortcut left it COMMITTED; FALSE indicates
+   PENDING, requiring CHUNK_FINALIZE and CHUNK_COMMIT. For a rejected
+   chunk, this flag MUST be FALSE and does not establish PENDING
+   state or authorize finalization. The corresponding block status
+   determines whether the write was accepted.
 
 cwr_owners:
 :  per-chunk chunk_owner4 the data server recorded, one
@@ -7307,10 +7313,11 @@ This is the "continue and report" discipline.  It is
 intentionally not all-or-none: atomicity is already per-chunk
 (see {{sec-system-model-consistency}}), so there is no
 file-level correctness reason to reject the entire compound
-because of a single chunk guard failure.  Per-block reporting
-gives the client the information it needs to construct a
-targeted CHUNK_ROLLBACK or CHUNK_WRITE retry that covers only
-the blocks that failed.
+because of a single chunk guard failure. Per-block reporting
+identifies accepted and rejected positions. The client follows the
+applicable recovery rules for those statuses, including the
+transaction-wide guard-loss recovery in {{sec-chunk_guard4}};
+cwr_count alone does not identify the recovery range.
 
 The data server does not hold a file-wide lock across the
 per-block evaluation.  The chunk_guard4 CAS is evaluated
@@ -7329,8 +7336,9 @@ NFS4ERR_TRUST_REQUIRED:
    see {{Section 4.4.6 of I-D.haynes-nfsv4-flexfiles-v2}}.
 
 NFS4_OK:
-:  the chunks have been written and are in the PENDING
-   state.
+:  the entire requested batch was evaluated. The per-chunk statuses
+   report acceptance or failure, and activation flags distinguish
+   accepted PENDING chunks from those already COMMITTED.
 
 NFS4ERR_ACCESS:
 :  the data authorization stateid or credentials are not
