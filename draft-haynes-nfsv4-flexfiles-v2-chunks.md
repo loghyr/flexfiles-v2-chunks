@@ -4477,6 +4477,10 @@ server is out of transient resources to process the requested
 batch -- and the entire request is a no-op with respect to
 mutation.
 
+This short-processing prohibition does not apply to CHUNK_READ.
+Its short-prefix and client-continuation rules are specified in
+{{sec-CHUNK_READ}}.
+
 On receiving any of these rejections, a client that wishes to
 retry SHOULD halve the batch size and retry, subject to the
 static maxima in {{fig-chunk-op-bounds}} and the session's
@@ -5910,11 +5914,28 @@ number of chunks the data server holds for this file, the
 status NFS4_OK is returned with crr_chunks empty and
 crr_eof set to TRUE.
 
-If cra_count is zero, the CHUNK_READ succeeds and returns
-zero chunks.  In all situations the data server MAY choose
-to return fewer chunks than the client requested; the
-client must be prepared to handle a short read and reissue
-CHUNK_READ for the remaining chunks.
+If cra_count is zero, CHUNK_READ succeeds and returns zero chunks.
+For a positive cra_count, a successful reply MAY return fewer entries
+than requested before reaching EOF, including zero entries when no
+result is ready. The entries MUST form a contiguous prefix beginning
+at cra_offset; the server MUST NOT skip an unreturned position and
+append entries for higher chunk indices.
+
+The returned count is the length of crr_chunks, including entries
+with per-chunk errors. If the count is less than cra_count and
+crr_eof is FALSE, the client MUST continue with a new CHUNK_READ for
+the remaining range unless an applicable error, cancellation, or
+timeout terminates the read. It advances cra_offset by the returned
+count and reduces the remaining cra_count by that count. Per-chunk
+errors still follow their specified handling and repair rules.
+
+For a positive remaining count, a zero-length success with
+crr_eof = FALSE does not indicate EOF. The client retains the same
+offset and remaining count and issues
+a new read using bounded backoff and its normal timeout and recovery
+limits. It MUST NOT enter an unbounded busy loop. Continuation uses
+normal session sequencing for a new request, not replay of the
+completed request.
 
 The CHUNK_READ result is comprised of an array of
 read_chunk4, each describing the metadata and payload of
@@ -6019,12 +6040,12 @@ The data server computes cr_checksum over this response header
 and the synthetic zero-filled payload under {{sec-checksum4}}.
 There is no persisted generation checksum to validate for this hole.
 
-The data server MAY signal end-of-file by setting crr_eof
-to TRUE.  If the CHUNK_READ ended at the last chunk that
-exists on this data server (the read returned chunks up to
-and including the data server's last chunk) or extended
-beyond it, crr_eof MUST be TRUE.  Otherwise crr_eof is
-FALSE.  A successful CHUNK_READ of an empty file always
+The data server MUST set crr_eof to TRUE when the returned prefix
+reaches the end of this data server's chunk file, including an empty
+reply whose starting offset is already at or beyond EOF. A short
+prefix ending before EOF has crr_eof = FALSE, even if the originally
+requested range extended past EOF. A zero-length reply before EOF
+also has crr_eof = FALSE.  A successful CHUNK_READ of an empty file always
 returns crr_eof as TRUE with crr_chunks empty.  Note that
 crr_eof reflects the state at the data server only; in a
 multi-data-server erasure-coded layout the file's logical
