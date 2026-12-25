@@ -4427,10 +4427,28 @@ bounds the aggregate opaque payload (cwa_chunks, cwra_chunks,
 and the concatenated cr_chunk bytes returned in
 CHUNK_READ4resok).  `CHUNK_MAX_CHECKSUMS_PER_OP`,
 `CHUNK_MAX_OWNERS_PER_OP`, and `CHUNK_MAX_STATUS_PER_OP` bound
-the co-indexed result and argument arrays with matching
-cardinality; each MUST equal the request's chunk count on
-success, and MUST be present with the requested cardinality on
-failures for positional correlation.
+the applicable per-chunk argument and result arrays. Argument-array
+cardinality follows each operation's definition, including its
+permitted empty checksum array.
+
+For operations whose NFS4_OK result contains one outcome per requested
+chunk, every co-indexed result array MUST contain one entry for every
+requested chunk. This includes entries whose per-chunk status reports
+a failure. A count of successfully processed chunks, such as cwr_count,
+does not shorten those arrays. Read operations retain their specified
+returned-count and end-of-file rules.
+
+The result union's top-level status selects the reply arm. When the
+selected arm is void, the server MUST encode no operation-specific
+result fields after that status. There are no arrays or encoded
+zero-length array counts in that arm. The full-cardinality requirement
+applies to per-chunk failures within an NFS4_OK reply, not to a
+whole-operation error selecting a void arm.
+
+An error arm that explicitly carries a result retains that result;
+for example, NFS4ERR_CHUNK_LOCKED in CHUNK_LOCK carries clr_owner.
+The separate per-range response contract of CB_CHUNK_REPAIR is
+specified in {{sec-CB_CHUNK_REPAIR}}.
 
 A data server MUST reject a request whose array length exceeds
 any of these maxima with NFS4ERR_INVAL before performing any
